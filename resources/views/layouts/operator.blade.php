@@ -9,7 +9,7 @@
     <link rel="preload" as="image" href="{{ $backgroundUrl }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-@php($neonSection = in_array($section, ['events', 'clipers-combo', 'storage-box'], true))
+@php($neonSection = in_array($section, ['events', 'clipers-combo', 'storage-box', 'profile'], true))
 <body class="min-h-screen bg-[#0b0515] font-sans antialiased {{ $neonSection ? 'text-white' : 'text-slate-900' }}">
     <div id="operator-shell" class="operator-shell min-h-screen bg-cover bg-center bg-fixed md:grid" style="background-image: url('{{ $backgroundUrl }}')">
         @if (session('status'))
