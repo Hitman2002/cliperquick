@@ -19,29 +19,24 @@
                 <button data-status-toast-close type="button" aria-label="Zatvori obaveštenje" class="-mr-1 -mt-1 rounded-md px-1.5 py-0.5 text-lg leading-none opacity-70 hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c8ff45]">×</button>
             </div>
         @endif
-        <aside class="relative z-20 flex flex-col text-white md:sticky md:top-0 md:h-screen md:min-h-[620px] {{ $neonSection ? 'bg-[#0b0613]/85 border-r border-white/5' : 'bg-[#0b1934]' }}" aria-label="Operator meni">
+        <aside class="relative z-20 flex flex-col border-r border-white/5 bg-[#0b0613]/85 text-white md:sticky md:top-0 md:h-screen md:min-h-[620px]" aria-label="Operator meni">
             <div class="sidebar-brand-row flex items-center justify-between gap-1 px-5 py-5 md:py-4">
-                <button id="sidebar-toggle" type="button" class="sidebar-brand flex min-w-0 items-center gap-2 rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#82adff]" aria-label="Skupi meni" aria-expanded="true" aria-controls="operator-navigation" title="Skupi meni">
-                    @if ($neonSection)
-                        <img src="{{ asset('cliperquick-logo-transparent.png') }}" alt="CliperQuick" class="sidebar-label h-10 w-36 object-cover object-center">
-                        <span class="sidebar-collapsed-logo hidden h-9 w-9 items-center justify-center rounded-xl bg-[#d5ff62] text-base font-black italic text-[#171321]">C</span>
-                    @else
-                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-base font-bold">K</span>
-                        <span class="sidebar-label truncate text-lg font-semibold tracking-tight">CliperQuick<span class="text-[#82adff]">.</span></span>
-                    @endif
+                <button id="sidebar-toggle" type="button" class="sidebar-brand flex min-w-0 items-center gap-2 rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d5ff62]" aria-label="Skupi meni" aria-expanded="true" aria-controls="operator-navigation" title="Skupi meni">
+                    <img src="{{ asset('cliperquick-logo-transparent.png') }}" alt="CliperQuick" class="sidebar-label h-10 w-36 object-cover object-center">
+                    <span class="sidebar-collapsed-logo hidden h-9 w-9 items-center justify-center rounded-xl bg-[#d5ff62] text-base font-black italic text-[#171321]">C</span>
                 </button>
-                <span class="sidebar-mobile-role rounded-full border border-white/15 px-2 py-1 text-[10px] font-semibold uppercase tracking-widest text-[#b8c9e8] md:hidden">Operator</span>
+                <span class="sidebar-mobile-role rounded-full border border-white/15 px-2 py-1 text-[10px] font-semibold uppercase tracking-widest text-[#b6adc4] md:hidden">Operator</span>
             </div>
 
             <div class="sidebar-section-heading hidden px-4 pb-5 md:block">
                 <div class="h-px bg-white/10"></div>
-                <p class="pt-5 text-[10px] font-semibold uppercase tracking-[0.16em] {{ $neonSection ? 'text-[#b6adc4]' : 'text-[#8193b7]' }}">Workspace</p>
+                <p class="pt-5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#b6adc4]">Workspace</p>
             </div>
 
             <nav id="operator-navigation" class="sidebar-nav flex gap-1 overflow-x-auto px-2 pb-5 md:flex-col md:gap-1 md:overflow-visible md:pb-0" aria-label="Glavna navigacija">
                 @foreach ($sections as $key => $item)
-                    <a href="{{ route('operator.workspace', ['section' => $key]) }}" title="{{ $item['title'] }}" @if($section === $key) aria-current="page" @endif class="sidebar-nav-link group flex shrink-0 items-center gap-2 rounded-xl px-2 py-2.5 text-[15.5px] font-medium transition md:w-full {{ $section === $key ? ($neonSection ? 'bg-[#d5ff62] text-[#171321] shadow-[0_0_18px_rgba(213,255,98,0.17)]' : 'bg-[#315fae] text-white shadow-lg shadow-black/10') : 'text-[#d0cadb] hover:bg-white/8 hover:text-white' }}">
-                        <span class="flex h-[31px] w-[31px] shrink-0 items-center justify-center rounded-lg {{ $section === $key ? ($neonSection ? 'bg-black/10' : 'bg-white/15') : 'bg-white/8 group-hover:bg-white/12' }}" aria-hidden="true">
+                    <a href="{{ route('operator.workspace', ['section' => $key]) }}" title="{{ $item['title'] }}" @if($section === $key) aria-current="page" @endif class="sidebar-nav-link group flex shrink-0 items-center gap-2 rounded-xl px-2 py-2.5 text-[15.5px] font-medium transition md:w-full {{ $section === $key ? 'bg-[#d5ff62] text-[#171321] shadow-[0_0_18px_rgba(213,255,98,0.17)]' : 'text-[#d0cadb] hover:bg-white/8 hover:text-white' }}">
+                        <span class="flex h-[31px] w-[31px] shrink-0 items-center justify-center rounded-lg {{ $section === $key ? 'bg-black/10' : 'bg-white/8 group-hover:bg-white/12' }}" aria-hidden="true">
                             @switch($key)
                                 @case('events') <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[21px] w-[21px]"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg> @break
                                 @case('clipers-combo') <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[21px] w-[21px]"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg> @break
