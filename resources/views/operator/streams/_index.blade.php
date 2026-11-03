@@ -67,7 +67,7 @@
                         </div>
                         @if ($stream->protocol === 'hls' || ($stream->protocol === 'srt' && $stream->srtPath()))
                             <div class="relative flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-5 py-3.5">
-                                <button type="button" data-open-stream-preview class="inline-flex min-h-9 items-center rounded-lg border border-[#c8ff45]/35 bg-[#c8ff45]/10 px-3 text-xs font-bold text-[#c8ff45] transition hover:border-[#c8ff45] hover:bg-[#c8ff45]/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c8ff45]">▶ Pregledaj stream</button>
+                                <button type="button" data-open-stream-preview class="inline-flex min-h-9 items-center rounded-lg border border-[#c8ff45]/35 bg-[#c8ff45]/10 px-3 text-xs font-bold text-[#c8ff45] transition hover:border-[#c8ff45] hover:bg-[#c8ff45]/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c8ff45]">Pregledaj stream</button>
                                 @if ($stream->protocol === 'srt')<p class="text-[11px] text-[#aaa2bb]">Pregled radi uz lokalnu HLS konverziju.</p>@endif
                                 <p data-stream-preview-error role="status" hidden class="w-full text-xs text-rose-300"></p>
                             </div>

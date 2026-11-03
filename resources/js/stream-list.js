@@ -15,7 +15,7 @@ document.querySelectorAll('[data-stream-preview]').forEach((card) => {
             video.removeAttribute('src');
             video.load();
             video.hidden = true;
-            button.textContent = '▶ Pregledaj stream';
+            button.textContent = 'Pregledaj stream';
             return;
         }
 
