@@ -90,15 +90,15 @@
     </div>
 
     <div class="event-detail-sidebar min-w-0 self-start space-y-5">
-        <header class="flex min-w-0 shrink-0 items-center justify-between gap-2 rounded-xl border border-[#40334f] bg-[#171120] px-3 py-2 text-white">
-            <h1 class="flex min-w-0 items-center gap-1.5 text-[11px] font-bold">
+        <header class="relative flex min-h-20 min-w-0 shrink-0 items-center justify-center px-2 py-2 text-white">
+            <h1 class="flex min-w-0 items-center gap-2 text-xs font-bold">
                 <span class="min-w-0 truncate text-right" title="{{ $event->home_team }}">{{ $event->home_team }}</span>
-                @if ($event->homeClubLogoUrl())<img src="{{ $event->homeClubLogoUrl() }}" alt="" class="size-7 shrink-0 object-contain">@endif
-                <span class="shrink-0 font-normal text-[#a99abb]" aria-hidden="true">—</span>
-                @if ($event->awayClubLogoUrl())<img src="{{ $event->awayClubLogoUrl() }}" alt="" class="size-7 shrink-0 object-contain">@endif
+                @if ($event->homeClubLogoUrl())<img src="{{ $event->homeClubLogoUrl() }}" alt="" class="size-11 shrink-0 object-contain">@endif
+                <span class="shrink-0 text-base font-normal text-[#a99abb]" aria-hidden="true">—</span>
+                @if ($event->awayClubLogoUrl())<img src="{{ $event->awayClubLogoUrl() }}" alt="" class="size-11 shrink-0 object-contain">@endif
                 <span class="min-w-0 truncate" title="{{ $event->away_team }}">{{ $event->away_team }}</span>
             </h1>
-            <button type="button" data-open-modal="edit-event-{{ $event->id }}-modal" aria-label="Uredi event" title="Uredi event" class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-[#1b1429]/80 text-[#c9bedb] transition hover:border-[#d5ff62]/60 hover:text-[#d5ff62] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d5ff62]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true"><path d="m15 5 4 4M4 20l4.5-1 11-11a2.12 2.12 0 0 0-3-3l-11 11L4 20Z"/></svg></button>
+            <button type="button" data-open-modal="edit-event-{{ $event->id }}-modal" aria-label="Uredi event" title="Uredi event" class="absolute right-0 top-0 flex size-8 items-center justify-center rounded-lg border border-white/15 bg-[#1b1429]/80 text-[#c9bedb] transition hover:border-[#d5ff62]/60 hover:text-[#d5ff62] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d5ff62]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true"><path d="m15 5 4 4M4 20l4.5-1 11-11a2.12 2.12 0 0 0-3-3l-11 11L4 20Z"/></svg></button>
         </header>
         @if ($initialVideoUrl)
             <section class="rounded-xl border border-[#40334f] bg-[linear-gradient(125deg,#1b1429,#120e1d)] p-5 text-white shadow-[0_12px_30px_rgba(0,0,0,0.3)]" aria-label="Ručni rez klipa">
