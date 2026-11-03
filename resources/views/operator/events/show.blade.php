@@ -13,28 +13,14 @@
 <div class="event-detail-grid grid min-w-0 gap-5 xl:grid-cols-[minmax(0,924px)_minmax(320px,1fr)]">
     <div class="event-detail-stream-column min-w-0 space-y-5">
         <section @if ($initialVideoUrl) data-event-editor data-kickoff-at="{{ $event->kickoff_at->toIso8601String() }}" data-source-kind="{{ $initialVideoKind }}" data-source-offset="{{ $initialVideoOffset }}" @endif class="event-detail-stream-card overflow-hidden rounded-2xl border border-[#31283e] bg-[#100c1a]/95 shadow-[0_12px_35px_rgba(0,0,0,0.45)]" aria-label="Prenos događaja">
-            <div class="flex flex-wrap items-center gap-3 px-4 pt-3">
-                @if ($initialVideoUrl)
-                    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Izvor videa">
-                        @foreach (['first_half_mp4_url' => ['Prvo poluvreme', 0], 'second_half_mp4_url' => ['Drugo poluvreme', 2700]] as $field => [$label, $offset])
-                            @if ($event->{$field})<button type="button" data-video-source data-url="{{ $event->{$field} }}" data-kind="mp4" data-offset="{{ $offset }}" aria-pressed="{{ $initialVideoUrl === $event->{$field} && $initialVideoOffset === $offset ? 'true' : 'false' }}" class="rounded-lg border border-[#544363] bg-[#251c34] px-3 py-2 text-xs font-bold text-white transition hover:border-[#c8ff45] aria-pressed:border-[#c8ff45] aria-pressed:bg-[#c8ff45] aria-pressed:text-[#171321]">{{ $label }}</button>@endif
-                        @endforeach
-                        @if ($event->stream_url)<button type="button" data-video-source data-url="{{ $event->stream_url }}" data-kind="hls" data-offset="0" aria-pressed="{{ $initialVideoKind === 'hls' ? 'true' : 'false' }}" class="rounded-lg border border-[#544363] bg-[#251c34] px-3 py-2 text-xs font-bold text-white transition hover:border-[#c8ff45] aria-pressed:border-[#c8ff45] aria-pressed:bg-[#c8ff45] aria-pressed:text-[#171321]">Uživo</button>@endif
-                    </div>
-                @endif
-                <div class="ml-auto flex min-w-0 items-center gap-3">
-                    <h1 class="flex min-w-0 items-center gap-2 text-[11px] font-bold text-white sm:text-xs">
-                        <span class="max-w-24 truncate text-right sm:max-w-36" title="{{ $event->home_team }}">{{ $event->home_team }}</span>
-                        @if ($event->homeClubLogoUrl())<img src="{{ $event->homeClubLogoUrl() }}" alt="" class="size-7 shrink-0 object-contain sm:size-8">@endif
-                        <span class="shrink-0 font-normal text-[#a99abb]" aria-hidden="true">—</span>
-                        @if ($event->awayClubLogoUrl())<img src="{{ $event->awayClubLogoUrl() }}" alt="" class="size-7 shrink-0 object-contain sm:size-8">@endif
-                        <span class="max-w-24 truncate sm:max-w-36" title="{{ $event->away_team }}">{{ $event->away_team }}</span>
-                    </h1>
-                    <button type="button" data-open-modal="edit-event-{{ $event->id }}-modal" aria-label="Uredi event" title="Uredi event" class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-[#1b1429]/80 text-[#c9bedb] transition hover:border-[#d5ff62]/60 hover:text-[#d5ff62] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d5ff62]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true"><path d="m15 5 4 4M4 20l4.5-1 11-11a2.12 2.12 0 0 0-3-3l-11 11L4 20Z"/></svg></button>
-                </div>
-            </div>
             @if ($initialVideoUrl)
-                <div>
+                <div class="flex flex-wrap items-center gap-2 px-4 pt-3" role="group" aria-label="Izvor videa">
+                    @foreach (['first_half_mp4_url' => ['Prvo poluvreme', 0], 'second_half_mp4_url' => ['Drugo poluvreme', 2700]] as $field => [$label, $offset])
+                        @if ($event->{$field})<button type="button" data-video-source data-url="{{ $event->{$field} }}" data-kind="mp4" data-offset="{{ $offset }}" aria-pressed="{{ $initialVideoUrl === $event->{$field} && $initialVideoOffset === $offset ? 'true' : 'false' }}" class="rounded-lg border border-[#544363] bg-[#251c34] px-3 py-2 text-xs font-bold text-white transition hover:border-[#c8ff45] aria-pressed:border-[#c8ff45] aria-pressed:bg-[#c8ff45] aria-pressed:text-[#171321]">{{ $label }}</button>@endif
+                    @endforeach
+                    @if ($event->stream_url)<button type="button" data-video-source data-url="{{ $event->stream_url }}" data-kind="hls" data-offset="0" aria-pressed="{{ $initialVideoKind === 'hls' ? 'true' : 'false' }}" class="rounded-lg border border-[#544363] bg-[#251c34] px-3 py-2 text-xs font-bold text-white transition hover:border-[#c8ff45] aria-pressed:border-[#c8ff45] aria-pressed:bg-[#c8ff45] aria-pressed:text-[#171321]">Uživo</button>@endif
+                </div>
+                <div data-editor-body>
                     <div class="event-detail-video-frame m-3 aspect-video overflow-hidden rounded-xl border border-[#4b405b] bg-black shadow-[0_0_0_4px_rgba(8,6,14,0.75),0_0_22px_rgba(143,81,207,0.22)]"><video data-event-video @if ($initialVideoKind === 'hls') data-hls-url="{{ $initialVideoUrl }}" @else src="{{ $initialVideoUrl }}" @endif class="h-full w-full" controls autoplay muted playsinline preload="metadata"></video></div>
                     <div class="space-y-4 px-5 py-4">
                         <div data-match-timeline class="match-timeline rounded-xl border border-[#41334f] bg-[#171120] px-4 py-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_0_20px_rgba(129,47,195,0.08)]" @if ($initialVideoKind === 'mp4') hidden @endif>
@@ -104,6 +90,16 @@
     </div>
 
     <div class="event-detail-sidebar min-w-0 self-start space-y-5">
+        <header class="flex min-w-0 shrink-0 items-center justify-between gap-2 rounded-xl border border-[#40334f] bg-[#171120] px-3 py-2 text-white">
+            <h1 class="flex min-w-0 items-center gap-1.5 text-[11px] font-bold">
+                <span class="min-w-0 truncate text-right" title="{{ $event->home_team }}">{{ $event->home_team }}</span>
+                @if ($event->homeClubLogoUrl())<img src="{{ $event->homeClubLogoUrl() }}" alt="" class="size-7 shrink-0 object-contain">@endif
+                <span class="shrink-0 font-normal text-[#a99abb]" aria-hidden="true">—</span>
+                @if ($event->awayClubLogoUrl())<img src="{{ $event->awayClubLogoUrl() }}" alt="" class="size-7 shrink-0 object-contain">@endif
+                <span class="min-w-0 truncate" title="{{ $event->away_team }}">{{ $event->away_team }}</span>
+            </h1>
+            <button type="button" data-open-modal="edit-event-{{ $event->id }}-modal" aria-label="Uredi event" title="Uredi event" class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-[#1b1429]/80 text-[#c9bedb] transition hover:border-[#d5ff62]/60 hover:text-[#d5ff62] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d5ff62]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true"><path d="m15 5 4 4M4 20l4.5-1 11-11a2.12 2.12 0 0 0-3-3l-11 11L4 20Z"/></svg></button>
+        </header>
         @if ($initialVideoUrl)
             <section class="rounded-xl border border-[#40334f] bg-[linear-gradient(125deg,#1b1429,#120e1d)] p-5 text-white shadow-[0_12px_30px_rgba(0,0,0,0.3)]" aria-label="Ručni rez klipa">
                 <form data-manual-clip-form method="POST" action="{{ route('operator.events.clips.store', $event) }}" class="manual-clip-form space-y-4">

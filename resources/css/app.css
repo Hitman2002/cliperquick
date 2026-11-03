@@ -308,7 +308,7 @@
         overflow-y: auto;
     }
 
-    .event-detail-stream-card [data-event-editor] {
+    .event-detail-stream-card [data-editor-body] {
         display: flex;
         min-height: 0;
         flex: 1;
