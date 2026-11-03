@@ -12,7 +12,7 @@ class OperatorStorageController extends Controller
 {
     public function show(Request $request, Event $event): View
     {
-        abort_unless($event->clips()->where('status', ClipStatus::Approved)->exists(), 404);
+        abort_unless($event->clips()->where('status', ClipStatus::Approved)->mainReplayOrManual()->exists(), 404);
 
         $filters = [
             'search' => $request->string('search')->trim()->value() ?: null,
@@ -23,6 +23,7 @@ class OperatorStorageController extends Controller
 
         $clips = $event->clips()
             ->where('status', ClipStatus::Approved)
+            ->mainReplayOrManual()
             ->with(['event', 'streamcutHighlight'])
             ->search($filters['search'])
             ->ofType($filters['type'])

@@ -118,7 +118,7 @@ class OperatorWorkspaceController extends Controller
 
         $clips = Clip::query()
             ->with(['event', 'streamcutHighlight'])
-            ->mainOrManual()
+            ->mainReplayOrManual()
             ->where('status', ClipStatus::Pending)
             ->search($filters['search'])
             ->ofType($filters['type'])
@@ -130,7 +130,7 @@ class OperatorWorkspaceController extends Controller
             ->withQueryString();
 
         $teams = Clip::query()
-            ->mainOrManual()
+            ->mainReplayOrManual()
             ->where('status', ClipStatus::Pending)
             ->whereNotNull('team_name')
             ->distinct()
@@ -139,7 +139,7 @@ class OperatorWorkspaceController extends Controller
 
         $requestedClipId = $request->query('clip') ?? old('clip_modal_id') ?? session('open_clip_modal');
         $requestedClip = filled($requestedClipId)
-            ? Clip::query()->with('event')->where('status', ClipStatus::Pending)->find((int) $requestedClipId)
+            ? Clip::query()->with('event')->mainReplayOrManual()->where('status', ClipStatus::Pending)->find((int) $requestedClipId)
             : null;
 
         return [
@@ -161,7 +161,7 @@ class OperatorWorkspaceController extends Controller
             'sort' => $request->string('sort')->trim()->value() ?: 'newest',
         ];
 
-        $approved = fn ($query) => $query->where('status', ClipStatus::Approved);
+        $approved = fn ($query) => $query->where('status', ClipStatus::Approved)->mainReplayOrManual();
         $events = Event::query()
             ->whereHas('clips', $approved)
             ->withCount(['clips as approved_clips_count' => $approved])

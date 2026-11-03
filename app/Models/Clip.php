@@ -72,11 +72,11 @@ class Clip extends Model
     }
 
     #[Scope]
-    protected function mainOrManual(Builder $query): void
+    protected function mainReplayOrManual(Builder $query): void
     {
         $query->where(fn (Builder $clips) => $clips
             ->whereDoesntHave('streamcutHighlight')
-            ->orWhereHas('streamcutHighlight', fn (Builder $highlights) => $highlights->where('variant', 'main')));
+            ->orWhereHas('streamcutHighlight', fn (Builder $highlights) => $highlights->whereIn('variant', ['main', 'replay'])));
     }
 
     /**

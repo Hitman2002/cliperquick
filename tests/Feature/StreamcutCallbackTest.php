@@ -157,36 +157,59 @@ class StreamcutCallbackTest extends TestCase
         $this->assertSame('Ipswich Town', $event->clips()->firstOrFail()->team_name);
     }
 
-    public function test_combo_and_event_display_only_main_streamcut_variant(): void
+    public function test_main_and_replay_appear_in_operator_views_while_short_stays_hidden(): void
     {
         $event = Event::factory()->create();
         $main = $this->highlight();
         $short = $this->highlight();
         $short['id'] = 'clip/short';
         $short['variant'] = 'short';
+        $replay = $this->highlight();
+        $replay['id'] = 'clip/replay';
+        $replay['variant'] = 'replay';
+        $replay['inUtc'] = now()->subSeconds(15)->toIso8601String();
+        $replay['outUtc'] = now()->addSeconds(7)->toIso8601String();
         $this->mock(ClipArchiveService::class)
-            ->shouldReceive('archiveHlsInterval')->twice()
-            ->andReturn(['path' => 'approved-clips/'.$event->id.'/video/index.m3u8', 'cut_in' => 0, 'cut_out' => 22]);
+            ->shouldReceive('archiveHlsInterval')->times(3)
+            ->andReturn(
+                ['path' => 'approved-clips/'.$event->id.'/main/index.m3u8', 'cut_in' => 0, 'cut_out' => 22],
+                ['path' => 'approved-clips/'.$event->id.'/short/index.m3u8', 'cut_in' => 0, 'cut_out' => 22],
+                ['path' => 'approved-clips/'.$event->id.'/replay/index.m3u8', 'cut_in' => 0, 'cut_out' => 22],
+            );
 
-        $this->deliver($event, $this->payload('highlights.final', 1, [$main, $short]), '8cd302ed-1b51-4490-a86a-dd041fa31b46')->assertStatus(202);
+        $this->deliver($event, $this->payload('highlights.final', 1, [$main, $short, $replay]), '8cd302ed-1b51-4490-a86a-dd041fa31b46')->assertStatus(202);
 
         $mainClip = $event->clips()->whereHas('streamcutHighlight', fn ($query) => $query->where('variant', 'main'))->firstOrFail();
         $shortClip = $event->clips()->whereHas('streamcutHighlight', fn ($query) => $query->where('variant', 'short'))->firstOrFail();
+        $replayClip = $event->clips()->whereHas('streamcutHighlight', fn ($query) => $query->where('variant', 'replay'))->firstOrFail();
+        $this->assertTrue($replayClip->is_replay);
+        $this->assertSame('approved-clips/'.$event->id.'/replay/index.m3u8', $replayClip->video_path);
         $operator = User::factory()->create(['role' => 'operator']);
         Http::fake(['*' => Http::response(['data' => []])]);
 
         $this->actingAs($operator)->get(route('operator.workspace', ['section' => 'clipers-combo']))
             ->assertOk()
-            ->assertViewHas('clips', fn ($clips) => $clips->total() === 1 && $clips->first()->is($mainClip));
+            ->assertViewHas('clips', fn ($clips) => $clips->total() === 2
+                && $clips->contains('id', $mainClip->id) && $clips->contains('id', $replayClip->id));
         $this->get(route('operator.events.show', $event))
             ->assertOk()
-            ->assertViewHas('timelineClips', fn ($clips) => $clips->count() === 1 && $clips->first()->is($mainClip));
+            ->assertViewHas('timelineClips', fn ($clips) => $clips->count() === 2
+                && $clips->contains('id', $mainClip->id) && $clips->contains('id', $replayClip->id));
 
         $mainClip->update(['status' => ClipStatus::Approved]);
         $shortClip->update(['status' => ClipStatus::Approved]);
+        $replayClip->update(['status' => ClipStatus::Approved]);
         $this->get(route('operator.events.show', $event))
             ->assertOk()
-            ->assertViewHas('approvedClips', fn ($clips) => $clips->count() === 1 && $clips->first()->is($mainClip));
+            ->assertViewHas('approvedClips', fn ($clips) => $clips->count() === 2
+                && $clips->contains('id', $mainClip->id) && $clips->contains('id', $replayClip->id));
+        $this->get(route('operator.workspace', ['section' => 'storage-box']))
+            ->assertOk()
+            ->assertViewHas('events', fn ($events) => $events->first()->approved_clips_count === 2);
+        $this->get(route('operator.storage.show', $event))
+            ->assertOk()
+            ->assertViewHas('clips', fn ($clips) => $clips->total() === 2
+                && $clips->contains('id', $mainClip->id) && $clips->contains('id', $replayClip->id));
     }
 
     public function test_signature_and_event_binding_are_enforced(): void

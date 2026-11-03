@@ -213,13 +213,13 @@ class OperatorEventController extends Controller
         $sections = OperatorWorkspaceController::sections();
         $approvedClips = $event->clips()
             ->where('status', ClipStatus::Approved)
-            ->mainOrManual()
+            ->mainReplayOrManual()
             ->latest('occurred_at')
             ->get();
-        $pendingCount = $event->clips()->where('status', ClipStatus::Pending)->mainOrManual()->count();
+        $pendingCount = $event->clips()->where('status', ClipStatus::Pending)->mainReplayOrManual()->count();
         $timelineClips = $event->clips()
             ->whereIn('status', [ClipStatus::Pending, ClipStatus::Approved])
-            ->mainOrManual()
+            ->mainReplayOrManual()
             ->with('streamcutHighlight')
             ->orderBy('occurred_at')
             ->get();
