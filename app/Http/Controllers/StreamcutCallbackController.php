@@ -67,7 +67,7 @@ class StreamcutCallbackController extends Controller
             'seq' => ['required', 'integer', 'min:1'],
             'sentAt' => ['required', 'date', 'regex:/(?:Z|\+00:00)$/i'],
             'match' => ['nullable', 'array'],
-            'match.sportEventId' => ['required_with:match', 'string', 'max:255'],
+            'match.sportEventId' => ['nullable', 'string', 'max:255'],
             'stage' => ['required_if:event,job.stage,job.done,job.failed', 'nullable', 'string'],
             'status' => ['required_if:event,job.done,job.failed', 'nullable', 'string'],
             'highlights' => ['required_if:event,highlights.provisional,highlights.final,job.done', 'array'],

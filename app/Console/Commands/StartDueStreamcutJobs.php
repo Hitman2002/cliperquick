@@ -22,7 +22,6 @@ class StartDueStreamcutJobs extends Command
             ->where('kickoff_at', '<=', now())
             ->where('status', '!=', EventStatus::Finished->value)
             ->whereNotNull('streamcut_source_path')
-            ->whereNotNull('streamcut_sport_event_id')
             ->whereNull('streamcut_started_at')
             ->where(function ($query) {
                 $query->whereNull('streamcut_start_attempted_at')

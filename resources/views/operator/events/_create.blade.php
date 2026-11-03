@@ -129,12 +129,12 @@
                 @if ($formHasErrors) @error('streamcut_source_path') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror @endif
             </div>
             <div>
-                <label for="event-sport-id-{{ $suffix }}" class="mb-1.5 block text-xs font-semibold text-slate-700">Sportradar ID</label>
+                <label for="event-sport-id-{{ $suffix }}" class="mb-1.5 block text-xs font-semibold text-slate-700">Sportradar ID (opciono)</label>
                 <input id="event-sport-id-{{ $suffix }}" name="streamcut_sport_event_id" type="text" maxlength="255" value="{{ $value('streamcut_sport_event_id', $editingEvent?->streamcut_sport_event_id ?? '') }}" placeholder="sr:sport_event:72221244" class="w-full rounded-lg border border-slate-200 px-3 py-2.5 font-mono text-sm focus:border-[#315fae] focus:outline-none focus:ring-2 focus:ring-[#315fae]/15">
                 @if ($formHasErrors) @error('streamcut_sport_event_id') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror @endif
             </div>
         </div>
-        <p class="text-xs text-slate-500">Oba podatka su potrebna da se Streamcut automatski pokrene u zakazano vreme eventa.</p>
+        <p class="text-xs text-slate-500">SRT izvor može da se prati i ručno seče bez Sportradar ID-ja. ID unesite kada ga dobijete.</p>
         @if ($editing && $editingEvent->streamcut_started_at)
             <p class="text-xs font-semibold text-emerald-700">Streamcut pokrenut · posao {{ $editingEvent->streamcut_start_job_id }}</p>
         @elseif ($editing && $editingEvent->streamcut_start_error)

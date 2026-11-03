@@ -70,6 +70,21 @@ class StreamcutCallbackTest extends TestCase
             ->assertDontSee($delivery);
     }
 
+    public function test_callback_without_sportradar_id_is_accepted_for_manual_event(): void
+    {
+        $event = Event::factory()->create(['streamcut_sport_event_id' => null]);
+        $payload = $this->payload('highlights.final', 1, [$this->highlight()]);
+        $payload['match'] = ['mode' => 'live'];
+        $this->mock(ClipArchiveService::class)
+            ->shouldReceive('archiveHlsInterval')->once()
+            ->andReturn(['path' => 'approved-clips/'.$event->id.'/manual/index.m3u8', 'cut_in' => 0, 'cut_out' => 22]);
+
+        $this->deliver($event, $payload, '8cd302ed-1b51-4490-a86a-dd041fa31b47')->assertStatus(202);
+
+        $this->assertDatabaseCount('clips', 1);
+        $this->assertNull($event->fresh()->streamcut_sport_event_id);
+    }
+
     public function test_out_of_order_update_cannot_revive_a_removed_highlight(): void
     {
         $event = Event::factory()->create();

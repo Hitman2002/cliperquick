@@ -105,15 +105,17 @@ class OperatorEventCreationTest extends TestCase
             'home_club_api_id' => 101,
             'away_club_api_id' => 102,
             'streamcut_stream_id' => $srt->id,
-            'streamcut_sport_event_id' => 'sr:sport_event:72221244',
         ])->assertRedirect();
 
         $event = Event::query()->sole();
         $this->assertSame($srt->id, $event->streamcut_stream_id);
         $this->assertSame('ips-liv-2', $event->streamcut_source_path);
+        $this->assertNull($event->streamcut_sport_event_id);
         $this->assertSame('http://127.0.0.1:8000/live-preview/ips-liv-2/index.m3u8', $event->stream_url);
         $this->get(route('operator.events.show', $event))
             ->assertOk()
+            ->assertSee('data-manual-clip-form', false)
+            ->assertSee('Ručni rez je moguć uz aktivan video.')
             ->assertSee('data-hls-url="http://127.0.0.1:8000/live-preview/ips-liv-2/index.m3u8"', false);
     }
 

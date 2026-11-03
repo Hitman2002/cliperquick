@@ -68,6 +68,25 @@ class StartDueStreamcutJobsTest extends TestCase
         $this->assertNotNull($event->fresh()->streamcut_started_at);
     }
 
+    public function test_due_srt_event_starts_without_a_sportradar_id(): void
+    {
+        Http::fake(['https://engine.example.test/jobs' => Http::response(['jobId' => 'fedcba9876543210'], 202)]);
+        $event = Event::factory()->create([
+            'kickoff_at' => now()->subMinute(),
+            'streamcut_stream_id' => $this->createSrtStream()->id,
+            'streamcut_source_path' => 'ips-liv-2',
+            'streamcut_sport_event_id' => null,
+        ]);
+
+        $this->artisan('streamcut:start-due')->assertSuccessful();
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://engine.example.test/jobs'
+            && $request->data()['match'] === ['mode' => 'live']
+            && $request->data()['sources'][0]['stream'] === self::SRT_URL);
+        $this->assertSame('fedcba9876543210', $event->fresh()->streamcut_start_job_id);
+        $this->assertNull($event->fresh()->streamcut_sport_event_id);
+    }
+
     public function test_legacy_engine_stream_name_error_retries_with_srt_path(): void
     {
         Http::fake(['https://engine.example.test/jobs' => Http::sequence()

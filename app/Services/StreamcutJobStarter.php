@@ -38,10 +38,10 @@ class StreamcutJobStarter
                 'title' => $event->home_team.' - '.$event->away_team,
                 'stream' => $stream->url,
             ]],
-            'match' => [
+            'match' => array_filter([
                 'mode' => 'live',
                 'sportEventId' => $event->streamcut_sport_event_id,
-            ],
+            ], fn ($value) => $value !== null),
             'time' => ['utc' => true],
             'callback' => [
                 'url' => rtrim($callbackBaseUrl, '/').'/api/events/'.$event->id.'/streamcut',

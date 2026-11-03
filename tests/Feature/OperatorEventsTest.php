@@ -203,7 +203,11 @@ class OperatorEventsTest extends TestCase
     {
         Http::fake();
         $operator = User::factory()->create(['role' => 'operator']);
-        $event = Event::factory()->create(['stream_url' => 'https://video.example.test/match.m3u8']);
+        $event = Event::factory()->create([
+            'stream_url' => 'https://video.example.test/match.m3u8',
+            'streamcut_sport_event_id' => null,
+            'streamcut_start_job_id' => null,
+        ]);
         $videoPath = "approved-clips/{$event->id}/saved.mp4";
         $this->mock(ClipArchiveService::class, function (MockInterface $mock) use ($videoPath): void {
             $mock->shouldReceive('archive')->once()->andReturn($videoPath);
