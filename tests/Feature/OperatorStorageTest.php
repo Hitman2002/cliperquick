@@ -1,0 +1,88 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\ClipStatus;
+use App\ClipType;
+use App\Models\Clip;
+use App\Models\Event;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class OperatorStorageTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_approval_moves_a_clip_from_combo_to_its_event_in_storage_box(): void
+    {
+        Http::fake();
+        $operator = User::factory()->create(['role' => 'operator']);
+        $event = Event::factory()->create(['home_team' => 'Crystal Palace', 'away_team' => 'Newcastle United']);
+        $clip = Clip::factory()->for($event)->create([
+            'type' => ClipType::Goal,
+            'status' => ClipStatus::Pending,
+            'player_name' => 'Joelinton',
+            'team_name' => 'Newcastle United',
+        ]);
+
+        $this->actingAs($operator)->get(route('operator.workspace', ['section' => 'clipers-combo']))
+            ->assertOk()->assertSee('Joelinton');
+        $this->get(route('operator.workspace', ['section' => 'storage-box']))
+            ->assertOk()->assertDontSee('Crystal Palace – Newcastle United');
+
+        $this->patch(route('operator.clips.approve', $clip))->assertRedirect();
+
+        $this->get(route('operator.workspace', ['section' => 'clipers-combo']))
+            ->assertOk()->assertDontSee('Joelinton');
+        $this->get(route('operator.workspace', ['section' => 'storage-box']))
+            ->assertOk()->assertSee('Crystal Palace – Newcastle United')->assertSee('1 klip');
+        $this->get(route('operator.storage.show', $event))
+            ->assertOk()->assertSee('Joelinton (NEW)');
+    }
+
+    public function test_storage_event_shows_only_approved_clips_and_playback_boundaries(): void
+    {
+        Http::fake();
+        Storage::fake('local');
+        $operator = User::factory()->create(['role' => 'operator']);
+        $event = Event::factory()->create(['first_half_mp4_url' => 'https://example.test/first.mp4']);
+        Clip::factory()->for($event)->create([
+            'status' => ClipStatus::Approved,
+            'type' => ClipType::Goal,
+            'player_name' => 'Approved Player',
+            'source_video_url' => $event->first_half_mp4_url,
+            'cut_in_seconds' => 22,
+            'cut_out_seconds' => 38,
+        ]);
+        Clip::factory()->for($event)->create(['status' => ClipStatus::Pending, 'player_name' => 'Pending Player']);
+        $replay = Clip::factory()->for($event)->create([
+            'status' => ClipStatus::Approved,
+            'type' => ClipType::BigChance,
+            'is_replay' => true,
+            'player_name' => 'Replay Player',
+            'video_path' => "approved-clips/{$event->id}/123e4567-e89b-12d3-a456-426614174000/index.m3u8",
+        ]);
+        Storage::disk('local')->put($replay->video_path, '#EXTM3U');
+
+        $this->actingAs($operator)->get(route('operator.storage.show', $event))
+            ->assertOk()
+            ->assertSee('Approved Player')
+            ->assertSee('Replay Player')
+            ->assertDontSee('Pending Player')
+            ->assertSee('data-storage-video', false)
+            ->assertSee('data-start="22" data-end="38"', false)
+            ->assertSee('data-hls="1"', false)
+            ->assertSee(route('operator.clips.video.hls', [$replay, 'index.m3u8']));
+    }
+
+    public function test_storage_box_requires_operator_login(): void
+    {
+        $event = Event::factory()->create();
+
+        $this->get(route('operator.workspace', ['section' => 'storage-box']))->assertRedirect('/login');
+        $this->get(route('operator.storage.show', $event))->assertRedirect('/login');
+    }
+}

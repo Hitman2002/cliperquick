@@ -1,0 +1,182 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\ClipStatus;
+use App\ClipType;
+use App\Models\Clip;
+use App\Models\Event;
+use App\Models\MimirStream;
+use App\Models\Stream;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class OperatorWorkspaceController extends Controller
+{
+    public function __invoke(Request $request, ?string $section = 'events'): View
+    {
+        $sections = static::sections();
+
+        abort_unless(isset($sections[$section]), 404);
+
+        $data = [
+            'section' => $section,
+            'sections' => $sections,
+            'current' => $sections[$section],
+        ];
+
+        if ($section === 'events') {
+            $data += $this->eventsData($request);
+        }
+
+        if ($section === 'clipers-combo') {
+            $data += $this->clipsData($request);
+        }
+
+        if ($section === 'storage-box') {
+            $data += $this->storageData($request);
+        }
+
+        if ($section === 'streams') {
+            $data['streams'] = Stream::query()
+                ->where('user_id', $request->user()->id)
+                ->latest()
+                ->paginate(12);
+        }
+
+        return view('operator.workspace', $data);
+    }
+
+    /**
+     * @return array<string, array{title: string, description: string}>
+     */
+    public static function sections(): array
+    {
+        return [
+            'events' => ['title' => 'Events', 'description' => 'Pregled i organizacija događaja.'],
+            'clipers-combo' => ['title' => 'ClipersCombo', 'description' => 'Highlight klipovi spremni za obradu.'],
+            'storage-box' => ['title' => 'Storage Box', 'description' => 'Odobreni klipovi po događajima.'],
+            'streams' => ['title' => 'Streams', 'description' => 'Pregled vaših streamova.'],
+            'profile' => ['title' => 'Profile', 'description' => 'Podaci o vašem nalogu.'],
+            'settings' => ['title' => 'Settings', 'description' => 'Podešavanja vašeg radnog prostora.'],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function eventsData(Request $request): array
+    {
+        $filters = [
+            'from' => $request->date('from')?->toDateString(),
+            'to' => $request->date('to')?->toDateString(),
+            'team' => $request->string('team')->trim()->value() ?: null,
+            'sort' => $request->string('sort')->trim()->value() ?: 'newest',
+        ];
+
+        $events = Event::query()
+            ->with('stream')
+            ->forTeam($filters['team'])
+            ->kickingOffBetween($filters['from'], $filters['to'])
+            ->when($filters['sort'] === 'oldest', fn ($query) => $query->orderBy('kickoff_at'))
+            ->when($filters['sort'] === 'competition', fn ($query) => $query->orderBy('competition')->orderByDesc('kickoff_at'))
+            ->when($filters['sort'] === 'newest', fn ($query) => $query->orderByDesc('kickoff_at'))
+            ->paginate(8)
+            ->withQueryString();
+
+        $teams = Event::query()
+            ->select('home_team as team')
+            ->distinct()
+            ->union(Event::query()->select('away_team as team')->distinct())
+            ->orderBy('team')
+            ->pluck('team');
+
+        return [
+            'events' => $events,
+            'teams' => $teams,
+            'filters' => $filters,
+            'eventStreams' => Stream::query()
+                ->where('user_id', $request->user()->id)
+                ->orderBy('name')
+                ->get(['id', 'name', 'protocol', 'url']),
+            'receivedMp4s' => MimirStream::query()->whereNotNull('url')->where('url', 'like', '%.mp4%')->latest('id')->limit(30)->get(['mimir_id', 'url']),
+            'receivedHls' => MimirStream::query()->whereNotNull('playlist_url')->latest('id')->limit(30)->get(['mimir_id', 'playlist_url']),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function clipsData(Request $request): array
+    {
+        $filters = [
+            'search' => $request->string('search')->trim()->value() ?: null,
+            'type' => $request->string('type')->trim()->value() ?: null,
+            'team' => $request->string('team')->trim()->value() ?: null,
+            'rating' => $request->integer('rating') ?: null,
+        ];
+
+        $clips = Clip::query()
+            ->with(['event', 'streamcutHighlight'])
+            ->mainOrManual()
+            ->where('status', ClipStatus::Pending)
+            ->search($filters['search'])
+            ->ofType($filters['type'])
+            ->forTeam($filters['team'])
+            ->minRating($filters['rating'])
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('minute')
+            ->paginate(8)
+            ->withQueryString();
+
+        $teams = Clip::query()
+            ->mainOrManual()
+            ->where('status', ClipStatus::Pending)
+            ->whereNotNull('team_name')
+            ->distinct()
+            ->orderBy('team_name')
+            ->pluck('team_name');
+
+        $requestedClipId = $request->query('clip') ?? old('clip_modal_id') ?? session('open_clip_modal');
+        $requestedClip = filled($requestedClipId)
+            ? Clip::query()->with('event')->where('status', ClipStatus::Pending)->find((int) $requestedClipId)
+            : null;
+
+        return [
+            'clips' => $clips,
+            'requestedClip' => $requestedClip,
+            'teams' => $teams,
+            'types' => ClipType::cases(),
+            'filters' => $filters,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function storageData(Request $request): array
+    {
+        $filters = [
+            'from' => $request->date('from')?->toDateString(),
+            'to' => $request->date('to')?->toDateString(),
+            'team' => $request->string('team')->trim()->value() ?: null,
+            'sort' => $request->string('sort')->trim()->value() ?: 'newest',
+        ];
+
+        $approved = fn ($query) => $query->where('status', ClipStatus::Approved);
+        $events = Event::query()
+            ->whereHas('clips', $approved)
+            ->withCount(['clips as approved_clips_count' => $approved])
+            ->forTeam($filters['team'])
+            ->kickingOffBetween($filters['from'], $filters['to'])
+            ->when($filters['sort'] === 'oldest', fn ($query) => $query->orderBy('kickoff_at'))
+            ->when($filters['sort'] === 'competition', fn ($query) => $query->orderBy('competition')->orderByDesc('kickoff_at'))
+            ->when(! in_array($filters['sort'], ['oldest', 'competition'], true), fn ($query) => $query->orderByDesc('kickoff_at'))
+            ->paginate(12)
+            ->withQueryString();
+
+        $teams = Event::query()->whereHas('clips', $approved)->select('home_team as team')
+            ->union(Event::query()->whereHas('clips', $approved)->select('away_team as team'))
+            ->orderBy('team')->pluck('team');
+
+        return compact('events', 'teams', 'filters');
+    }
+}

@@ -1,0 +1,95 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AuthenticationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_guest_sees_login_and_cannot_open_dashboard(): void
+    {
+        $this->get('/login')->assertOk()
+            ->assertSee('Prijavite se')
+            ->assertSee('Remember me')
+            ->assertSee('Forgot password?');
+        $this->get('/dashboard')->assertRedirect('/login');
+    }
+
+    public function test_admin_can_log_in_and_open_admin_page(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'password' => 'Password123!']);
+
+        $this->post('/login', ['email' => $admin->email, 'password' => 'Password123!'])
+            ->assertRedirect('/dashboard');
+
+        $this->assertAuthenticatedAs($admin);
+        $this->get('/admin')->assertOk();
+    }
+
+    public function test_remember_me_creates_a_persistent_login_token(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'password' => 'Password123!',
+            'remember_token' => null,
+        ]);
+
+        $this->post('/login', [
+            'email' => $admin->email,
+            'password' => 'Password123!',
+            'remember' => '1',
+        ])->assertRedirect('/dashboard');
+
+        $this->assertAuthenticatedAs($admin);
+        $this->assertNotNull($admin->fresh()->remember_token);
+    }
+
+    public function test_operator_cannot_open_admin_page(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator', 'password' => 'Password123!']);
+
+        $this->actingAs($operator)->get('/dashboard')->assertRedirect('/operator/events');
+        $this->actingAs($operator)->get('/operator/events')->assertOk();
+        $this->actingAs($operator)->get('/admin')->assertForbidden();
+    }
+
+    public function test_wrong_password_is_rejected_and_logout_ends_session(): void
+    {
+        $user = User::factory()->create(['password' => 'Password123!']);
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'wrong'])
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'Password123!'])
+            ->assertRedirect('/operator/events');
+        $this->post('/logout')->assertRedirect('/login');
+        $this->assertGuest();
+    }
+
+    public function test_operator_sidebar_opens_each_workspace_section(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        foreach (['events', 'clipers-combo', 'streams', 'profile', 'settings'] as $section) {
+            $this->actingAs($operator)->get("/operator/{$section}")
+                ->assertOk()
+                ->assertSee('aria-current="page"', false);
+        }
+
+        $this->actingAs($operator)->get('/operator/profile')
+            ->assertSee($operator->email);
+        $this->actingAs($operator)->get('/operator/unknown')->assertNotFound();
+    }
+
+    public function test_admin_cannot_open_operator_workspace(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)->get('/operator/events')->assertForbidden();
+    }
+}
