@@ -186,13 +186,19 @@ if (editor && form) {
         : anchor
         ? anchor.epoch + (media - anchor.media) * 1000
         : Date.now() - Math.max(0, (seekWindow()?.end ?? media) - media) * 1000;
+    const usesStreamTime = () => sourceKind === 'hls' && sourceUrl.includes('/live-preview/');
     const matchTime = (media) => sourceKind === 'mp4' ? sourceOffset + media
+        : usesStreamTime() ? media
         : Number.isFinite(kickoff) && anchor ? (epoch(media) - kickoff) / 1000 : media;
     const mediaTime = (match) => sourceKind === 'mp4' ? match - sourceOffset
+        : usesStreamTime() ? match
         : Number.isFinite(kickoff) && anchor
         ? anchor.media + (kickoff + match * 1000 - anchor.epoch) / 1000 : match;
     const markerMatchTime = (marker) => {
         const startEpoch = Number(marker.dataset.startEpoch);
+        if (usesStreamTime() && startEpoch > 0 && anchor) {
+            return anchor.media + (startEpoch - anchor.epoch) / 1000;
+        }
         return startEpoch > 0 && Number.isFinite(kickoff)
             ? (startEpoch - kickoff) / 1000
             : Number(marker.dataset.minute) * 60;
@@ -206,8 +212,9 @@ if (editor && form) {
     };
     const markerEndMediaTime = (marker, start) => {
         const endEpoch = Number(marker.dataset.endEpoch);
-        if (anchor && endEpoch > 0 && Number.isFinite(kickoff)) {
-            return mediaTime((endEpoch - kickoff) / 1000);
+        if (anchor && endEpoch > 0 && (usesStreamTime() || Number.isFinite(kickoff))) {
+            return usesStreamTime() ? anchor.media + (endEpoch - anchor.epoch) / 1000
+                : mediaTime((endEpoch - kickoff) / 1000);
         }
         if (marker.dataset.sourceUrl === sourceUrl && marker.dataset.cutOut !== '') {
             return Number(marker.dataset.cutOut);

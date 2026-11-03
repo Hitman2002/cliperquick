@@ -32,6 +32,7 @@ class PreviewSrtStream extends Command
         $this->info('HLS pregled: '.$stream->localHlsPreviewUrl($path));
 
         while (true) {
+            File::delete($playlist);
             $process = new Process([
                 'ffmpeg', '-hide_banner', '-loglevel', 'error',
                 '-i', $stream->url,
@@ -39,7 +40,7 @@ class PreviewSrtStream extends Command
                 '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k',
                 '-f', 'hls', '-hls_time', '2', '-hls_list_size', (string) config('streamcut.hls_list_size'),
                 '-hls_start_number_source', 'epoch',
-                '-hls_flags', 'delete_segments+program_date_time+append_list+discont_start+omit_endlist',
+                '-hls_flags', 'delete_segments+program_date_time+discont_start+omit_endlist',
                 '-hls_segment_filename', $segmentPattern,
                 $playlist,
             ]);
