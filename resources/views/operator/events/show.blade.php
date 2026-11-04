@@ -10,7 +10,7 @@
     <div role="alert" class="mb-5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">@foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>
 @endif
 
-<div class="event-detail-grid grid min-w-0 gap-5 xl:grid-cols-[minmax(0,924px)_minmax(320px,1fr)]">
+<div class="event-detail-grid grid min-w-0 gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
     <div class="event-detail-stream-column min-w-0 space-y-5">
         <section @if ($initialVideoUrl) data-event-editor data-kickoff-at="{{ $event->kickoff_at->toIso8601String() }}" data-source-kind="{{ $initialVideoKind }}" data-source-offset="{{ $initialVideoOffset }}" @endif class="event-detail-stream-card overflow-hidden rounded-2xl border border-[#31283e] bg-[#100c1a]/95 shadow-[0_12px_35px_rgba(0,0,0,0.45)]" aria-label="Prenos događaja">
             @if ($initialVideoUrl)
