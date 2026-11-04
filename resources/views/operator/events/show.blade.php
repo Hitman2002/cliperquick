@@ -93,7 +93,7 @@
                 <span class="min-w-0 truncate" title="{{ $event->away_team }}">{{ $event->away_team }}</span>
             </h1>
             @if ($initialVideoUrl)
-                <details data-source-selector class="relative z-50 text-xs">
+                <details data-source-selector class="relative z-50 self-start text-xs">
                     <summary class="flex min-h-8 cursor-pointer list-none items-center gap-2 rounded-lg border border-[#544363] bg-[#251c34] px-2.5 font-semibold text-[#d5ff62] transition hover:border-[#c8ff45] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c8ff45] [&::-webkit-details-marker]:hidden">
                         <span>Izvor:</span><span data-selected-source class="max-w-28 truncate text-white">{{ $initialVideoKind === 'hls' ? 'Uživo' : ($initialVideoOffset === 0 ? 'Prvo poluvreme' : 'Drugo poluvreme') }}</span><span aria-hidden="true" class="ml-auto text-[#c8ff45]">⌄</span>
                     </summary>
