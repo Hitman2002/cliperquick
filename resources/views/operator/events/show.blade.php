@@ -84,9 +84,16 @@
     </div>
 
     <div class="event-detail-sidebar min-w-0 self-start space-y-5">
-        <header class="relative flex min-h-24 min-w-0 shrink-0 items-end justify-center px-2 pb-2 pt-10 text-white">
+        <header class="relative flex min-w-0 shrink-0 flex-col items-center justify-center gap-2 px-2 py-2 text-white">
+            <h1 class="flex min-w-0 items-center gap-2 text-xs font-bold">
+                <span class="min-w-0 truncate text-right" title="{{ $event->home_team }}">{{ $event->home_team }}</span>
+                @if ($event->homeClubLogoUrl())<img src="{{ $event->homeClubLogoUrl() }}" alt="" class="size-11 shrink-0 object-contain">@endif
+                <span class="shrink-0 text-base font-normal text-[#a99abb]" aria-hidden="true">—</span>
+                @if ($event->awayClubLogoUrl())<img src="{{ $event->awayClubLogoUrl() }}" alt="" class="size-11 shrink-0 object-contain">@endif
+                <span class="min-w-0 truncate" title="{{ $event->away_team }}">{{ $event->away_team }}</span>
+            </h1>
             @if ($initialVideoUrl)
-                <details data-source-selector class="absolute left-0 top-0 z-50 text-xs">
+                <details data-source-selector class="relative z-50 text-xs">
                     <summary class="flex min-h-8 cursor-pointer list-none items-center gap-2 rounded-lg border border-[#544363] bg-[#251c34] px-2.5 font-semibold text-[#d5ff62] transition hover:border-[#c8ff45] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c8ff45] [&::-webkit-details-marker]:hidden">
                         <span>Izvor:</span><span data-selected-source class="max-w-28 truncate text-white">{{ $initialVideoKind === 'hls' ? 'Uživo' : ($initialVideoOffset === 0 ? 'Prvo poluvreme' : 'Drugo poluvreme') }}</span><span aria-hidden="true" class="ml-auto text-[#c8ff45]">⌄</span>
                     </summary>
@@ -98,13 +105,6 @@
                     </div>
                 </details>
             @endif
-            <h1 class="flex min-w-0 items-center gap-2 text-xs font-bold">
-                <span class="min-w-0 truncate text-right" title="{{ $event->home_team }}">{{ $event->home_team }}</span>
-                @if ($event->homeClubLogoUrl())<img src="{{ $event->homeClubLogoUrl() }}" alt="" class="size-11 shrink-0 object-contain">@endif
-                <span class="shrink-0 text-base font-normal text-[#a99abb]" aria-hidden="true">—</span>
-                @if ($event->awayClubLogoUrl())<img src="{{ $event->awayClubLogoUrl() }}" alt="" class="size-11 shrink-0 object-contain">@endif
-                <span class="min-w-0 truncate" title="{{ $event->away_team }}">{{ $event->away_team }}</span>
-            </h1>
             <button type="button" data-open-modal="edit-event-{{ $event->id }}-modal" aria-label="Uredi event" title="Uredi event" class="absolute right-0 top-0 flex size-8 items-center justify-center rounded-lg border border-white/15 bg-[#1b1429]/80 text-[#c9bedb] transition hover:border-[#d5ff62]/60 hover:text-[#d5ff62] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d5ff62]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true"><path d="m15 5 4 4M4 20l4.5-1 11-11a2.12 2.12 0 0 0-3-3l-11 11L4 20Z"/></svg></button>
         </header>
         @if ($initialVideoUrl)
