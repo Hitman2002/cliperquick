@@ -25,6 +25,7 @@ class ClipArchiveService
         }
 
         $duration = $end - $start;
+        $host = Str::limit((string) (parse_url($url, PHP_URL_HOST) ?: 'izvorni server'), 80);
         $work = storage_path('app/clip-exports/'.Str::uuid());
         File::ensureDirectoryExists($work);
 
@@ -38,10 +39,13 @@ class ClipArchiveService
                     try {
                         $response = Http::timeout(1800)->withOptions(['sink' => $input])->get($url);
                     } catch (\Throwable $exception) {
-                        throw new ClipArchiveException('MP4 snimak nije mogao da se preuzme za rez.', previous: $exception);
+                        throw new ClipArchiveException("MP4 izvor {$host} nije dostupan sa ovog servera. Proverite link ili pristup izvornom serveru.", previous: $exception);
                     }
-                    if (! $response->successful() || ! File::exists($input) || File::size($input) === 0) {
-                        throw new ClipArchiveException('MP4 snimak nije mogao da se preuzme za rez.');
+                    if (! $response->successful()) {
+                        throw new ClipArchiveException("MP4 izvor {$host} je vratio HTTP {$response->status()}. Proverite link ili dozvole pristupa.");
+                    }
+                    if (! File::exists($input) || File::size($input) === 0) {
+                        throw new ClipArchiveException("MP4 izvor {$host} je vratio prazan snimak.");
                     }
                 }
                 $arguments = ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-rw_timeout', '15000000'];

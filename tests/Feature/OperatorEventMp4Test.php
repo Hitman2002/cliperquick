@@ -81,7 +81,9 @@ class OperatorEventMp4Test extends TestCase
         });
         (new ArchiveManualClip($clip->id))->handle(app(ClipArchiveService::class), app(MimirApprovalLogger::class));
 
-        $this->get($response->json('status_url'))->assertOk()->assertJsonPath('status', 'failed');
+        $this->get($response->json('status_url'))->assertOk()
+            ->assertJsonPath('status', 'failed')
+            ->assertJsonPath('error', 'MP4 izvor nije dostupan.');
         $this->actingAs($operator)->get(route('operator.events.show', $event))
             ->assertOk()->assertDontSee('data-open-approved-clip data-clip-id="'.$clip->id.'"', false);
     }

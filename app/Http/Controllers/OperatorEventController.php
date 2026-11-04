@@ -350,6 +350,8 @@ class OperatorEventController extends Controller
 
         return response()->json([
             'status' => $clip->status->value,
+            'error' => $clip->status === ClipStatus::Failed
+                ? ($clip->processing_error ?: 'Obrada klipa nije uspela. Proverite video izvor.') : null,
             'title' => $clip->status === ClipStatus::Approved ? $clip->title() : null,
             'video_url' => $clip->status === ClipStatus::Approved && $clip->video_path
                 ? route('operator.clips.video', $clip) : null,

@@ -687,7 +687,7 @@ if (editor && form) {
                 return;
             }
             if (result.status === 'failed') {
-                notifyClip('Klip nije mogao da se obradi. Proverite izvor i pokušajte ponovo.', true);
+                notifyClip(result.error || 'Klip nije mogao da se obradi.', true);
                 return;
             }
         } catch {

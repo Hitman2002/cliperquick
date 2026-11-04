@@ -28,6 +28,7 @@ use Illuminate\Support\Str;
     'tags',
     'duration_seconds',
     'video_path',
+    'processing_error',
     'source_video_url',
     'context_video_path',
     'context_cut_in_seconds',

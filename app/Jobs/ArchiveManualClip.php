@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\ClipStatus;
+use App\Exceptions\ClipArchiveException;
 use App\Models\Clip;
 use App\Services\ClipArchiveService;
 use App\Services\MimirApprovalLogger;
@@ -41,12 +42,17 @@ class ArchiveManualClip implements ShouldQueue
                 ? $archive->archiveRemoteMp4($event, $source, $clip->cut_in_seconds, $clip->cut_out_seconds)
                 : $archive->archive($event, CarbonImmutable::parse($clip->occurred_at), $clip->duration_seconds);
 
-            $clip->update(['video_path' => $videoPath, 'status' => ClipStatus::Approved]);
+            $clip->update(['video_path' => $videoPath, 'status' => ClipStatus::Approved, 'processing_error' => null]);
             if ($isMp4) {
                 $mimirLogger->record($clip);
             }
         } catch (Throwable $exception) {
-            $clip->update(['video_path' => null, 'status' => ClipStatus::Failed]);
+            $clip->update([
+                'video_path' => null,
+                'status' => ClipStatus::Failed,
+                'processing_error' => $exception instanceof ClipArchiveException
+                    ? $exception->getMessage() : 'Obrada klipa je prekinuta. Pokušajte ponovo.',
+            ]);
             if ($videoPath) {
                 $archive->deleteArchivedMedia($videoPath);
             }
@@ -57,7 +63,7 @@ class ArchiveManualClip implements ShouldQueue
     public function failed(?Throwable $exception): void
     {
         Clip::query()->whereKey($this->clipId)->where('status', ClipStatus::Processing)
-            ->update(['status' => ClipStatus::Failed]);
+            ->update(['status' => ClipStatus::Failed, 'processing_error' => 'Obrada klipa je prekinuta. Pokušajte ponovo.']);
         Log::error('Obrada ručnog klipa je prekinuta.', ['clip_id' => $this->clipId, 'exception' => $exception]);
     }
 }
