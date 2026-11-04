@@ -169,7 +169,7 @@
                 <span class="flex h-10 w-10 items-center justify-center rounded-lg border border-[#c8ff45]/30 bg-[#c8ff45]/10 text-[#d5ff62] transition group-hover:border-[#c8ff45] group-hover:bg-[#c8ff45] group-hover:text-[#1b1325] 2xl:w-auto 2xl:gap-1 2xl:px-3" aria-hidden="true"><span class="hidden text-xs font-bold 2xl:inline">Otvori</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path d="m5 12 14 0m-6-6 6 6-6 6"/></svg></span>
             </button>
         @empty
-            <div class="px-6 py-12 text-center"><span class="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-[#b9afc9]" aria-hidden="true">▶</span><p class="text-sm font-semibold text-white">Još nema odobrenih klipova</p><p class="mt-1 text-xs text-[#b9afc9]">Pojaviće se ovde čim neki klip bude odobren.</p></div>
+            <div class="px-6 py-12 text-center"><p class="text-sm font-semibold text-white">Još nema odobrenih klipova</p><p class="mt-1 text-xs text-[#b9afc9]">Pojaviće se ovde čim neki klip bude odobren.</p></div>
         @endforelse
     </aside>
     </div>
