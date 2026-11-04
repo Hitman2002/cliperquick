@@ -7,7 +7,9 @@ if (editor && form) {
     const video = editor.querySelector('[data-event-video]');
     const status = editor.querySelector('[data-stream-status]');
     const sourceInput = form.querySelector('[data-source-video-input]');
-    const sourceButtons = [...editor.querySelectorAll('[data-video-source]')];
+    const sourceSelector = document.querySelector('[data-source-selector]');
+    const selectedSource = sourceSelector?.querySelector('[data-selected-source]');
+    const sourceButtons = [...(sourceSelector?.querySelectorAll('[data-video-source]') ?? [])];
     const matchTimeline = editor.querySelector('[data-match-timeline]');
     const matchTrack = editor.querySelector('[data-match-track]');
     const matchRuler = editor.querySelector('[data-match-ruler]');
@@ -419,6 +421,7 @@ if (editor && form) {
         video.load();
         matchTimeline.hidden = sourceKind === 'mp4';
         sourceButtons.forEach(option => option.setAttribute('aria-pressed', String(option === button)));
+        if (selectedSource) selectedSource.textContent = button.textContent.trim();
         if (sourceKind === 'hls') {
             video.dataset.hlsUrl = sourceUrl;
             hls = await attachHlsVideo(video, showStreamError);
@@ -429,10 +432,17 @@ if (editor && form) {
         render();
     };
     sourceButtons.forEach(button => button.addEventListener('click', () => {
+        sourceSelector.open = false;
         openClipRequest += 1;
         openClipStatus.hidden = true;
         void switchSource(button);
     }));
+    document.addEventListener('pointerdown', event => {
+        if (sourceSelector?.open && !sourceSelector.contains(event.target)) sourceSelector.open = false;
+    });
+    sourceSelector?.addEventListener('keydown', event => {
+        if (event.key === 'Escape') sourceSelector.open = false;
+    });
     const waitForSeekableVideo = () => new Promise(resolve => {
         if (seekWindow()) {
             resolve(true);
