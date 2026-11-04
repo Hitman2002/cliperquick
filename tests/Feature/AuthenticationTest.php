@@ -75,14 +75,18 @@ class AuthenticationTest extends TestCase
     {
         $operator = User::factory()->create(['role' => 'operator']);
 
-        foreach (['events', 'clipers-combo', 'streams', 'profile', 'settings'] as $section) {
+        foreach (['events', 'clipers-combo', 'storage-box', 'streams'] as $section) {
             $this->actingAs($operator)->get("/operator/{$section}")
                 ->assertOk()
-                ->assertSee('aria-current="page"', false);
+                ->assertSee('aria-current="page"', false)
+                ->assertDontSee('title="Profile"', false)
+                ->assertDontSee('title="Settings"', false);
         }
 
         $this->actingAs($operator)->get('/operator/profile')
+            ->assertOk()
             ->assertSee($operator->email);
+        $this->actingAs($operator)->get('/operator/settings')->assertOk();
         $this->actingAs($operator)->get('/operator/unknown')->assertNotFound();
     }
 

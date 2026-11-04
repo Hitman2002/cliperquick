@@ -35,6 +35,8 @@
 
             <nav id="operator-navigation" class="sidebar-nav flex gap-1 overflow-x-auto px-2 pb-5 md:flex-col md:gap-1 md:overflow-visible md:pb-0" aria-label="Glavna navigacija">
                 @foreach ($sections as $key => $item)
+                    {{-- Profile i Settings su privremeno sakriveni iz menija. --}}
+                    @continue(in_array($key, ['profile', 'settings'], true))
                     <a href="{{ route('operator.workspace', ['section' => $key]) }}" title="{{ $item['title'] }}" @if($section === $key) aria-current="page" @endif class="sidebar-nav-link group flex shrink-0 items-center gap-2 rounded-xl px-2 py-2.5 text-[15.5px] font-medium transition md:w-full {{ $section === $key ? 'bg-[#d5ff62] text-[#171321] shadow-[0_0_18px_rgba(213,255,98,0.17)]' : 'text-[#d0cadb] hover:bg-white/8 hover:text-white' }}">
                         <span class="flex h-[31px] w-[31px] shrink-0 items-center justify-center rounded-lg {{ $section === $key ? 'bg-black/10' : 'bg-white/8 group-hover:bg-white/12' }}" aria-hidden="true">
                             @switch($key)
@@ -60,9 +62,11 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="sidebar-label h-4 w-4 shrink-0 text-[#a99abb]" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
                     </button>
                     <div id="sidebar-profile-menu" class="sidebar-profile-menu absolute bottom-full left-0 z-50 mb-2 hidden w-full min-w-44 rounded-xl border border-white/15 bg-[#21182f] p-1.5 text-sm shadow-[0_16px_40px_rgba(0,0,0,0.55)]" aria-label="Opcije naloga">
+                        {{-- Linkovi su privremeno sakriveni zajedno sa glavnim stavkama menija.
                         <a href="{{ route('operator.workspace', ['section' => 'profile']) }}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-[#e6deef] hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-[#c8ff45]">Profil</a>
                         <a href="{{ route('operator.workspace', ['section' => 'settings']) }}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-[#e6deef] hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-[#c8ff45]">Settings</a>
-                        <form method="POST" action="{{ route('logout') }}" class="mt-1 border-t border-white/10 pt-1">@csrf
+                        --}}
+                        <form method="POST" action="{{ route('logout') }}">@csrf
                             <button type="submit" class="w-full rounded-lg px-3 py-2 text-left text-[#e6deef] hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-[#c8ff45]">Log Out</button>
                         </form>
                     </div>
