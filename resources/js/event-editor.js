@@ -22,7 +22,7 @@ if (editor && form) {
     const archiveDialog = editor.querySelector('[data-archived-clip-dialog]');
     const archiveVideo = editor.querySelector('[data-archived-clip-video]');
     const markers = [...editor.querySelectorAll('[data-match-marker]')];
-    const approvedClipButtons = [...document.querySelectorAll('[data-open-approved-clip]')];
+    const approvedClipsPanel = document.querySelector('[aria-labelledby="approved-heading"]');
     const openClipStatus = document.querySelector('[data-open-clip-status]');
     const fineTrack = editor.querySelector('[data-fine-track]');
     const fineRuler = editor.querySelector('[data-fine-ruler]');
@@ -165,6 +165,7 @@ if (editor && form) {
     let openClipRequest = 0;
     let rulerMax = null;
     let rulerWidth = null;
+    let savingRequest = false;
     const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
     const format = (n) => {
         const s = Math.max(0, Math.floor(Number(n) || 0));
@@ -374,7 +375,7 @@ if (editor && form) {
             ? 'Trajanje ' + format(end - start) + (selectedApprovedMarker ? ' · Sačuvajte kao novi klip' : ' · Spremno za čuvanje')
             : 'Označite početak i kraj reza.';
         submit.textContent = selectedApprovedMarker ? 'Sačuvaj kao novi klip' : 'Sačuvaj odobren klip';
-        submit.disabled = !valid;
+        submit.disabled = !valid || savingRequest;
     }
     const setCut = (kind, seconds) => {
         const window = seekWindow();
@@ -487,7 +488,9 @@ if (editor && form) {
         fineCenter = video.currentTime;
         render();
     });
-    markers.forEach(marker => marker.addEventListener('click', event => {
+    matchTrack.addEventListener('click', event => {
+        const marker = event.target.closest('[data-match-marker]');
+        if (!marker) return;
         event.stopPropagation();
         const window = seekWindow();
         if (!window && !marker.dataset.archiveUrl) return;
@@ -537,8 +540,10 @@ if (editor && form) {
         video.currentTime = seconds;
         if (!fineActive) fineCenter = video.currentTime;
         render();
-    }));
-    approvedClipButtons.forEach(button => button.addEventListener('click', async () => {
+    });
+    approvedClipsPanel?.addEventListener('click', async event => {
+        const button = event.target.closest('[data-open-approved-clip]');
+        if (!button) return;
         const request = ++openClipRequest;
         openClipStatus.hidden = true;
         const marker = markers.find(item => item.dataset.clipId === button.dataset.clipId);
@@ -576,7 +581,7 @@ if (editor && form) {
 
         marker.click();
         editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }));
+    });
     editor.querySelector('[data-close-archived-clip]').addEventListener('click', () => archiveDialog.close());
     archiveDialog.addEventListener('close', () => {
         archiveVideo.pause();
@@ -650,7 +655,84 @@ if (editor && form) {
         if (event.key.toLowerCase() === 'i') mark('in');
         if (event.key.toLowerCase() === 'o') mark('out');
     });
-    form.addEventListener('submit', event => { if (submit.disabled || !occurredAt.value) event.preventDefault(); });
+    const notifyClip = (message, failed = false) => {
+        const toast = document.createElement('div');
+        toast.setAttribute('role', failed ? 'alert' : 'status');
+        toast.className = `fixed right-4 top-4 z-[100] max-w-sm rounded-xl border px-4 py-3 text-sm font-semibold shadow-[0_16px_45px_rgba(0,0,0,0.45)] ${failed ? 'border-rose-400/50 bg-[#291322] text-rose-100' : 'border-[#c8ff45]/40 bg-[#1b1429] text-[#e2ffad]'}`;
+        toast.textContent = message;
+        document.body.append(toast);
+        window.setTimeout(() => toast.remove(), 5000);
+    };
+    const refreshApprovedClips = async () => {
+        const response = await fetch(window.location.href, { headers: { Accept: 'text/html' } });
+        if (!response.ok) return;
+        const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const refreshedPanel = page.querySelector('[aria-labelledby="approved-heading"]');
+        if (refreshedPanel && approvedClipsPanel) approvedClipsPanel.replaceChildren(...refreshedPanel.childNodes);
+        page.querySelectorAll('[data-match-marker]').forEach(marker => {
+            if (markers.some(item => item.dataset.clipId === marker.dataset.clipId)) return;
+            markers.push(marker);
+            matchTrack.append(marker);
+        });
+        render();
+    };
+    const watchClip = async (url) => {
+        try {
+            const response = await fetch(url, { headers: { Accept: 'application/json' } });
+            if (!response.ok) throw new Error('Status nije dostupan.');
+            const result = await response.json();
+            if (result.status === 'approved') {
+                notifyClip('Klip je obrađen i sačuvan.');
+                void refreshApprovedClips().catch(() => {});
+                return;
+            }
+            if (result.status === 'failed') {
+                notifyClip('Klip nije mogao da se obradi. Proverite izvor i pokušajte ponovo.', true);
+                return;
+            }
+        } catch {
+            // Kratki prekid mreže ne prekida obradu klipa.
+        }
+        window.setTimeout(() => watchClip(url), 2000);
+    };
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (submit.disabled || !occurredAt.value || savingRequest) return;
+        savingRequest = true;
+        const body = new FormData(form);
+        render();
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                body,
+            });
+            const result = await response.json();
+            if (!response.ok) {
+                const message = Object.values(result.errors ?? {}).flat()[0] ?? result.message ?? 'Klip nije mogao da se sačuva.';
+                throw new Error(message);
+            }
+            inputs.in.value = '';
+            inputs.out.value = '';
+            occurredAt.value = '';
+            playerInput.value = '';
+            selectedApprovedMarker = false;
+            fineActive = false;
+            fineCenter = video.currentTime;
+            void watchClip(result.status_url);
+        } catch (error) {
+            notifyClip(error.message || 'Klip nije mogao da se sačuva.', true);
+        } finally {
+            savingRequest = false;
+            render();
+        }
+    });
+    document.addEventListener('keydown', event => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+            event.preventDefault();
+            if (!submit.disabled && !savingRequest) form.requestSubmit();
+        }
+    });
     for (const name of ['loadedmetadata', 'durationchange', 'timeupdate', 'progress']) video.addEventListener(name, render);
     video.addEventListener('seeked', () => { if (!fineActive) fineCenter = video.currentTime; render(); });
     video.addEventListener('play', () => {

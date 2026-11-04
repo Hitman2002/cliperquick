@@ -143,7 +143,7 @@
                         <output data-manual-stream-minute class="mt-1 block font-mono text-lg font-bold tabular-nums text-[#c8ff45]" aria-live="off">—</output>
                     </div>
                     </div>
-                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4"><p data-cut-summary class="text-xs text-[#b9afc9]">Označite obe tačke na prenosu.</p><button data-submit-cut type="submit" disabled class="w-full rounded-lg bg-[#c8ff45] px-5 py-2.5 text-sm font-bold text-[#1b1325] shadow-[0_0_18px_rgba(200,255,69,0.18)] transition hover:bg-[#dcff84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c8ff45] disabled:cursor-not-allowed disabled:bg-[#514465] disabled:text-[#b9afc9] disabled:shadow-none 2xl:w-auto">Sačuvaj odobren klip</button></div>
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4"><p data-cut-summary class="text-xs text-[#b9afc9]">Označite obe tačke na prenosu.</p><div class="flex items-center gap-2"><kbd class="hidden rounded border border-white/15 px-2 py-1 text-[10px] text-[#b9afc9] sm:inline">Ctrl+S</kbd><button data-submit-cut type="submit" disabled class="w-full rounded-lg bg-[#c8ff45] px-5 py-2.5 text-sm font-bold text-[#1b1325] shadow-[0_0_18px_rgba(200,255,69,0.18)] transition hover:bg-[#dcff84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c8ff45] disabled:cursor-not-allowed disabled:bg-[#514465] disabled:text-[#b9afc9] disabled:shadow-none 2xl:w-auto">Sačuvaj odobren klip</button></div></div>
                 </form>
             </section>
         @endif

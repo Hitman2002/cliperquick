@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\ClipStatus;
 use App\Exceptions\ClipArchiveException;
+use App\Jobs\ArchiveManualClip;
 use App\Models\Event;
 use App\Models\MimirStream;
 use App\Models\User;
@@ -11,12 +12,104 @@ use App\Services\ClipArchiveService;
 use App\Services\MimirApprovalLogger;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class OperatorEventMp4Test extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_manual_clip_is_queued_and_can_be_checked_without_reloading_the_event(): void
+    {
+        Queue::fake();
+        $operator = User::factory()->create(['role' => 'operator']);
+        $event = Event::factory()->create(['first_half_mp4_url' => 'https://video.example.test/first.mp4']);
+
+        $response = $this->actingAs($operator)->postJson(route('operator.events.clips.store', $event), [
+            'type' => 'goal',
+            'team_name' => $event->home_team,
+            'player_name' => 'Test Player',
+            'rating' => 7,
+            'cut_in_seconds' => 10,
+            'cut_out_seconds' => 20,
+            'occurred_at' => '2026-11-02T20:35:00.000Z',
+            'source_video_url' => $event->first_half_mp4_url,
+        ])->assertStatus(202)->assertJsonPath('status', 'processing');
+
+        $clip = $event->clips()->sole();
+        $this->assertSame(ClipStatus::Processing, $clip->status);
+        $this->assertNull($clip->video_path);
+        Queue::assertPushedOn('clips', ArchiveManualClip::class);
+        $this->get($response->json('status_url'))->assertOk()->assertJsonPath('status', 'processing');
+
+        $this->mock(ClipArchiveService::class, function ($mock): void {
+            $mock->shouldReceive('archiveRemoteMp4')->once()->andReturn('approved-clips/1/123e4567-e89b-12d3-a456-426614174000.mp4');
+        });
+        $this->mock(MimirApprovalLogger::class, function ($mock): void {
+            $mock->shouldReceive('record')->once();
+        });
+        (new ArchiveManualClip($clip->id))->handle(app(ClipArchiveService::class), app(MimirApprovalLogger::class));
+
+        $this->get($response->json('status_url'))->assertOk()
+            ->assertJsonPath('status', 'approved')
+            ->assertJsonPath('title', 'Test Player');
+        $otherEvent = Event::factory()->create();
+        $this->get(route('operator.events.clips.status', [$otherEvent, $clip]))->assertNotFound();
+    }
+
+    public function test_failed_background_cut_is_not_shown_as_approved(): void
+    {
+        Http::fake();
+        Queue::fake();
+        $operator = User::factory()->create(['role' => 'operator']);
+        $event = Event::factory()->create(['first_half_mp4_url' => 'https://video.example.test/first.mp4']);
+        $response = $this->actingAs($operator)->postJson(route('operator.events.clips.store', $event), [
+            'type' => 'goal',
+            'team_name' => $event->home_team,
+            'cut_in_seconds' => 10,
+            'cut_out_seconds' => 20,
+            'occurred_at' => '2026-11-02T20:35:00.000Z',
+            'source_video_url' => $event->first_half_mp4_url,
+        ])->assertStatus(202);
+        $clip = $event->clips()->sole();
+        $this->mock(ClipArchiveService::class, function ($mock): void {
+            $mock->shouldReceive('archiveRemoteMp4')->once()->andThrow(new ClipArchiveException('MP4 izvor nije dostupan.'));
+        });
+        $this->mock(MimirApprovalLogger::class, function ($mock): void {
+            $mock->shouldNotReceive('record');
+        });
+        (new ArchiveManualClip($clip->id))->handle(app(ClipArchiveService::class), app(MimirApprovalLogger::class));
+
+        $this->get($response->json('status_url'))->assertOk()->assertJsonPath('status', 'failed');
+        $this->actingAs($operator)->get(route('operator.events.show', $event))
+            ->assertOk()->assertDontSee('data-open-approved-clip data-clip-id="'.$clip->id.'"', false);
+    }
+
+    public function test_live_stream_cut_uses_the_same_background_flow(): void
+    {
+        Queue::fake();
+        $operator = User::factory()->create(['role' => 'operator']);
+        $event = Event::factory()->create(['stream_url' => 'https://video.example.test/live.m3u8']);
+        $response = $this->actingAs($operator)->postJson(route('operator.events.clips.store', $event), [
+            'type' => 'save',
+            'team_name' => $event->home_team,
+            'cut_in_seconds' => 100,
+            'cut_out_seconds' => 115,
+            'occurred_at' => '2026-11-02T20:35:00.000Z',
+        ])->assertStatus(202);
+        $clip = $event->clips()->sole();
+
+        $this->mock(ClipArchiveService::class, function ($mock): void {
+            $mock->shouldReceive('archive')->once()->andReturn('approved-clips/1/123e4567-e89b-12d3-a456-426614174000.mp4');
+        });
+        $this->mock(MimirApprovalLogger::class, function ($mock): void {
+            $mock->shouldNotReceive('record');
+        });
+        (new ArchiveManualClip($clip->id))->handle(app(ClipArchiveService::class), app(MimirApprovalLogger::class));
+
+        $this->get($response->json('status_url'))->assertOk()->assertJsonPath('status', 'approved');
+    }
 
     public function test_operator_can_create_an_event_with_mp4_halves_without_hls(): void
     {

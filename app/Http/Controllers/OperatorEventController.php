@@ -6,6 +6,8 @@ use App\ClipStatus;
 use App\ClipType;
 use App\EventStatus;
 use App\Exceptions\ClipArchiveException;
+use App\Jobs\ArchiveManualClip;
+use App\Models\Clip;
 use App\Models\Event;
 use App\Models\MimirStream;
 use App\Models\Stream;
@@ -257,7 +259,7 @@ class OperatorEventController extends Controller
         return response()->json(['players' => $players]);
     }
 
-    public function storeClip(Request $request, Event $event, ClipArchiveService $archive, MimirApprovalLogger $mimirLogger): RedirectResponse
+    public function storeClip(Request $request, Event $event, ClipArchiveService $archive, MimirApprovalLogger $mimirLogger): RedirectResponse|JsonResponse
     {
         if (blank($event->stream_url) && blank($event->first_half_mp4_url) && blank($event->second_half_mp4_url)) {
             throw ValidationException::withMessages(['stream_url' => 'Povežite video izvor pre ručnog označavanja klipa.']);
@@ -286,6 +288,26 @@ class OperatorEventController extends Controller
         if (! $isMp4 && $data['source_video_url'] !== $event->stream_url) {
             throw ValidationException::withMessages(['source_video_url' => 'Izaberite video izvor ovog eventa.']);
         }
+        if ($request->expectsJson()) {
+            $clip = $event->clips()->create([
+                ...$data,
+                'status' => ClipStatus::Processing,
+                'rating' => $data['rating'] ?? 1,
+                'duration_seconds' => $duration,
+            ]);
+            try {
+                ArchiveManualClip::dispatch($clip->id);
+            } catch (\Throwable $exception) {
+                $clip->delete();
+                throw $exception;
+            }
+
+            return response()->json([
+                'status' => 'processing',
+                'status_url' => route('operator.events.clips.status', [$event, $clip]),
+            ], 202);
+        }
+
         $videoPath = null;
         try {
             if ($isMp4) {
@@ -320,5 +342,19 @@ class OperatorEventController extends Controller
 
         return redirect()->route('operator.events.show', $event)
             ->with('status', 'Klip je sačuvan i odobren.');
+    }
+
+    public function clipStatus(Event $event, Clip $clip): JsonResponse
+    {
+        abort_unless($clip->event_id === $event->id, 404);
+
+        return response()->json([
+            'status' => $clip->status->value,
+            'title' => $clip->status === ClipStatus::Approved ? $clip->title() : null,
+            'video_url' => $clip->status === ClipStatus::Approved && $clip->video_path
+                ? route('operator.clips.video', $clip) : null,
+            'poster_url' => $clip->status === ClipStatus::Approved && $clip->posterPath()
+                ? route('operator.clips.poster', $clip) : null,
+        ]);
     }
 }

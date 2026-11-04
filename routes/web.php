@@ -56,6 +56,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/operator/events/{event}/clips', [OperatorEventController::class, 'storeClip'])
         ->middleware('role:operator')
         ->name('operator.events.clips.store');
+    Route::get('/operator/events/{event}/clips/{clip}/status', [OperatorEventController::class, 'clipStatus'])
+        ->middleware('role:operator')
+        ->name('operator.events.clips.status');
     Route::post('/operator/streams', [OperatorStreamController::class, 'store'])
         ->middleware('role:operator')
         ->name('operator.streams.store');
