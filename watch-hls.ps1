@@ -73,7 +73,7 @@ try {
         '-hide_banner', '-loglevel', 'warning',
         '-rtsp_transport', 'tcp', '-i', $rtspUrl,
         '-map', '0:v:0', '-map', '0:a?',
-        '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k',
+        '-c:v', 'copy', '-c:a', 'copy',
         '-f', 'hls', '-hls_time', '2', '-hls_list_size', $hlsListSize,
         '-hls_start_number_source', 'epoch',
         '-hls_flags', 'delete_segments+program_date_time+append_list+discont_start+omit_endlist',
