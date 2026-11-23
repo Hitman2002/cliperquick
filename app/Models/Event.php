@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\EventStatus;
 use App\Services\SportsDataClient;
+use App\Sport;
 use Carbon\CarbonImmutable;
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 
 #[Fillable([
+    'sport',
     'competition',
     'competition_api_id',
     'home_team',
@@ -51,6 +53,10 @@ class Event extends Model
     /** @use HasFactory<EventFactory> */
     use HasFactory;
 
+    protected $attributes = [
+        'sport' => 'football',
+    ];
+
     /**
      * Get the attributes that should be cast.
      *
@@ -59,6 +65,7 @@ class Event extends Model
     protected function casts(): array
     {
         return [
+            'sport' => Sport::class,
             'status' => EventStatus::class,
             'went_to_extra_time' => 'boolean',
             'kickoff_at' => 'datetime',
@@ -90,6 +97,11 @@ class Event extends Model
     public function streamcutStream(): BelongsTo
     {
         return $this->belongsTo(Stream::class, 'streamcut_stream_id');
+    }
+
+    public function recordingPath(): string
+    {
+        return 'event-recordings/'.$this->getKey().'.mp4';
     }
 
     public function fineCutBeforeSeconds(): int
@@ -176,6 +188,10 @@ class Event extends Model
      */
     public function homeClub(): ?array
     {
+        if ($this->sport !== Sport::Football) {
+            return null;
+        }
+
         $client = app(SportsDataClient::class);
 
         return $this->home_club_api_id ? $client->club($this->home_club_api_id) : $client->clubByName($this->home_team);
@@ -188,6 +204,10 @@ class Event extends Model
      */
     public function awayClub(): ?array
     {
+        if ($this->sport !== Sport::Football) {
+            return null;
+        }
+
         $client = app(SportsDataClient::class);
 
         return $this->away_club_api_id ? $client->club($this->away_club_api_id) : $client->clubByName($this->away_team);
@@ -200,6 +220,10 @@ class Event extends Model
      */
     public function competitionData(): ?array
     {
+        if ($this->sport !== Sport::Football) {
+            return null;
+        }
+
         $client = app(SportsDataClient::class);
 
         return $this->competition_api_id ? $client->competition($this->competition_api_id) : $client->competitionByName($this->competition);

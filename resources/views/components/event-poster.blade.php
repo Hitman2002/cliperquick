@@ -47,7 +47,7 @@
     @endif
 
     <span class="absolute right-4 top-4 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/35 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide backdrop-blur-sm">
-        <span data-event-live-label @class(['inline-flex items-center gap-1.5 text-rose-200', 'hidden' => ! $isLive])><span class="relative flex h-3 w-3 items-center justify-center" aria-hidden="true"><span class="absolute inset-0 animate-ping rounded-full bg-rose-400/60 motion-reduce:animate-none"></span><span class="relative h-2 w-2 rounded-full bg-rose-400"></span></span> LIVE</span>
+        <span data-event-live-label @class(['text-rose-200', 'hidden' => ! $isLive])><span class="relative inline-flex h-3 w-3 items-center justify-center" aria-hidden="true"><span class="absolute inset-0 animate-ping rounded-full bg-rose-400/60 motion-reduce:animate-none"></span><span class="relative h-2 w-2 rounded-full bg-rose-400"></span></span> LIVE</span>
         <span data-event-other-label @class(['hidden' => $isLive])>{{ $event->status === \App\EventStatus::Finished ? 'Završeno' : $event->kickoff_at->copy()->utc()->format('d.m.Y. H:i').' UTC' }}</span>
     </span>
 

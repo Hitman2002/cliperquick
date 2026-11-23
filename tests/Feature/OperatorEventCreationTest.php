@@ -16,11 +16,12 @@ class OperatorEventCreationTest extends TestCase
 
     public function test_operator_can_create_an_event_from_api_choices_and_an_owned_hls_stream(): void
     {
+        $this->travelTo('2026-10-31 12:00:00');
         config(['services.sportsdata.key' => 'test-key', 'services.sportsdata.account' => 'test-account']);
         Http::fake([
             '*/competitions/2' => Http::response(['data' => ['id' => 2, 'name' => 'Premier League']]),
-            '*/clubs/101' => Http::response(['data' => ['id' => 101, 'name' => 'Ipswich Town']]),
-            '*/clubs/102' => Http::response(['data' => ['id' => 102, 'name' => 'Liverpool']]),
+            '*/clubs/101' => Http::response(['data' => ['id' => 101, 'name' => 'Ipswich Town', 'display_name' => 'Ipswich']]),
+            '*/clubs/102' => Http::response(['data' => ['id' => 102, 'name' => 'Liverpool', 'display_name' => 'LIV']]),
         ]);
         $operator = User::factory()->create(['role' => 'operator']);
         $stream = Stream::query()->create([
@@ -74,6 +75,24 @@ class OperatorEventCreationTest extends TestCase
             ->assertJsonCount(2, 'results')
             ->assertJsonPath('results.0.context', 'England')
             ->assertJsonPath('results.1.id', 18);
+    }
+
+    public function test_club_search_returns_the_club_name_instead_of_the_short_display_name(): void
+    {
+        config(['services.sportsdata.key' => 'test-key', 'services.sportsdata.account' => 'test-account']);
+        Http::fake([
+            '*/search*' => Http::response(['data' => [
+                ['type' => 'club', 'id' => 101, 'display_name' => 'Ipswich', 'context' => ['name' => 'England']],
+            ]]),
+            '*/clubs/101' => Http::response(['data' => ['id' => 101, 'name' => 'Ipswich Town', 'short_name' => 'Ipswich']]),
+        ]);
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        $this->actingAs($operator)->getJson(route('operator.sports.search', ['type' => 'club', 'q' => 'Ips']))
+            ->assertOk()
+            ->assertJsonCount(1, 'results')
+            ->assertJsonPath('results.0.name', 'Ipswich Town')
+            ->assertJsonPath('results.0.context', 'England');
     }
 
     public function test_operator_can_select_an_srt_stream_without_a_browser_playable_hls_stream(): void

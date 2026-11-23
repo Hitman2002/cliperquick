@@ -25,6 +25,16 @@
         @csrf
         @if ($editing) @method('PATCH') @endif
         <input type="hidden" name="event_form" value="{{ $formKey }}">
+        <div>
+            <label for="event-sport-{{ $suffix }}" class="mb-1.5 block text-xs font-semibold text-slate-700">Sport</label>
+            <select id="event-sport-{{ $suffix }}" name="sport" data-event-sport @disabled($editing) class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm focus:border-[#315fae] focus:outline-none focus:ring-2 focus:ring-[#315fae]/15">
+                @foreach (\App\Sport::cases() as $sport)
+                    <option value="{{ $sport->value }}" @selected($value('sport', $editingEvent?->sport->value ?? \App\Sport::Football->value) === $sport->value)>{{ $sport->label() }}</option>
+                @endforeach
+            </select>
+            @if ($editing) <input type="hidden" name="sport" value="{{ $editingEvent->sport->value }}"> @endif
+            @if ($formHasErrors) @error('sport') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror @endif
+        </div>
         <div class="event-modal-panel grid gap-4 rounded-xl border border-white/10 p-3 sm:grid-cols-2">
             <div>
                 <label for="event-date-{{ $suffix }}" class="mb-1.5 block text-xs font-semibold text-slate-700">Datum</label>
@@ -44,6 +54,7 @@
             <input data-sports-id type="hidden" name="competition_api_id" value="{{ $value('competition_api_id', $editingEvent?->competition_api_id ?? '') }}">
             <div id="event-competition-{{ $suffix }}-results" data-sports-results role="listbox" hidden class="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg"></div>
             @if ($formHasErrors) @error('competition_api_id') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror @endif
+            @if ($formHasErrors) @error('competition_name') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror @endif
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">
@@ -53,6 +64,7 @@
                 <input data-sports-id type="hidden" name="home_club_api_id" value="{{ $value('home_club_api_id', $editingEvent?->home_club_api_id ?? '') }}">
                 <div id="event-home-{{ $suffix }}-results" data-sports-results role="listbox" hidden class="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg"></div>
                 @if ($formHasErrors) @error('home_club_api_id') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror @endif
+            @if ($formHasErrors) @error('home_team_name') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror @endif
             </div>
             <div data-sports-field data-type="club" data-original-name="{{ $editingEvent?->away_team ?? '' }}" class="relative">
                 <label for="event-away-team-{{ $suffix }}" class="mb-1.5 block text-xs font-semibold text-slate-700">Gost</label>
@@ -60,6 +72,7 @@
                 <input data-sports-id type="hidden" name="away_club_api_id" value="{{ $value('away_club_api_id', $editingEvent?->away_club_api_id ?? '') }}">
                 <div id="event-away-{{ $suffix }}-results" data-sports-results role="listbox" hidden class="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg"></div>
                 @if ($formHasErrors) @error('away_club_api_id') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror @endif
+            @if ($formHasErrors) @error('away_team_name') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror @endif
             </div>
         </div>
 

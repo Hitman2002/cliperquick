@@ -7,7 +7,7 @@
 
     <div class="flex flex-1 flex-col gap-3 border-t border-white/10 px-4 py-4">
         <div>
-            <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-[#bcb4ca]">{{ $event->competition }}</p>
+            <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-[#bcb4ca]">{{ $event->sport->label() }} · {{ $event->competition }}</p>
             <h3 class="mt-1 truncate text-sm font-bold text-white" title="{{ $event->home_team }} – {{ $event->away_team }}">{{ $event->home_team }} – {{ $event->away_team }}</h3>
             <p class="mt-1 text-xs text-[#bcb4ca]">{{ $event->kickoff_at->copy()->utc()->format('d.m.Y. H:i') }} UTC</p>
         </div>

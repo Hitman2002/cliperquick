@@ -1,6 +1,15 @@
-document.querySelectorAll('[data-event-form]').forEach((form) => {
+const initializedForms = new WeakSet();
+
+const initializeEventForm = (form) => {
+    if (initializedForms.has(form)) return;
+    initializedForms.add(form);
+    const lifecycle = new AbortController();
+    const { signal } = lifecycle;
+    form.addEventListener('event-form-destroy', () => lifecycle.abort(), { once: true });
     const date = form.querySelector('[data-event-date]');
     const time = form.querySelector('[data-event-time]');
+    const sport = form.querySelector('[data-event-sport]');
+    const isBasketball = () => sport?.value === 'basketball';
     const srtSelect = form.querySelector('[data-srt-select]');
     const srtPath = form.querySelector('[data-srt-path-input]');
     srtSelect?.addEventListener('change', () => {
@@ -46,6 +55,10 @@ document.querySelectorAll('[data-event-form]').forEach((form) => {
         let controller;
         let options = [];
         let active = -1;
+        signal.addEventListener('abort', () => {
+            clearTimeout(timer);
+            controller?.abort();
+        }, { once: true });
 
         const hide = () => {
             results.hidden = true;
@@ -53,7 +66,10 @@ document.querySelectorAll('[data-event-form]').forEach((form) => {
             input.removeAttribute('aria-activedescendant');
             active = -1;
         };
-        searchers.set(field, { hide });
+        searchers.set(field, {
+            hide,
+            cancel: () => { clearTimeout(timer); controller?.abort(); hide(); },
+        });
 
         const choose = (item) => {
             input.value = item.name;
@@ -98,6 +114,7 @@ document.querySelectorAll('[data-event-form]').forEach((form) => {
         };
 
         const search = async () => {
+            if (isBasketball()) { hide(); return; }
             const query = input.value.trim();
             if (query.length < 2) { hide(); return; }
             controller?.abort();
@@ -109,7 +126,7 @@ document.querySelectorAll('[data-event-form]').forEach((form) => {
                 const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: controller.signal });
                 if (!response.ok) throw new Error('Pretraga nije dostupna.');
                 const payload = await response.json();
-                if (input.value.trim() === query) show(payload.results ?? []);
+                if (!isBasketball() && input.value.trim() === query) show(payload.results ?? []);
             } catch (error) {
                 if (error.name !== 'AbortError' && input.value.trim() === query) show([]);
             }
@@ -118,12 +135,13 @@ document.querySelectorAll('[data-event-form]').forEach((form) => {
         input.addEventListener('input', () => {
             id.value = '';
             input.setCustomValidity('');
-            if (field === competition) enableTeams(false);
+            if (field === competition) enableTeams(isBasketball() && Boolean(input.value.trim()));
             controller?.abort();
             clearTimeout(timer);
+            if (isBasketball()) { hide(); return; }
             timer = window.setTimeout(search, 300);
         });
-        input.addEventListener('focus', () => { if (input.value.trim().length >= 2 && !id.value) search(); });
+        input.addEventListener('focus', () => { if (!isBasketball() && input.value.trim().length >= 2 && !id.value) search(); });
         input.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') { hide(); return; }
             if (results.hidden || options.length === 0) return;
@@ -138,6 +156,31 @@ document.querySelectorAll('[data-event-form]').forEach((form) => {
             }
         });
     });
+
+    const updateSport = (resetFields = false) => {
+        fields.forEach((field) => {
+            const input = field.querySelector('[data-sports-input]');
+            searchers.get(field)?.cancel();
+            input.required = isBasketball();
+            input.setCustomValidity('');
+            if (isBasketball()) {
+                input.removeAttribute('role');
+                input.removeAttribute('aria-autocomplete');
+            } else {
+                input.setAttribute('role', 'combobox');
+                input.setAttribute('aria-autocomplete', 'list');
+            }
+            if (resetFields) {
+                input.value = '';
+                field.querySelector('[data-sports-id]').value = '';
+            }
+        });
+        updateSequence();
+        const leagueInput = competition.querySelector('[data-sports-input]');
+        enableTeams(Boolean(leagueInput.value.trim()) && (isBasketball() || Boolean(competition.querySelector('[data-sports-id]').value) || form.dataset.mode === 'edit'));
+    };
+    sport?.addEventListener('change', () => updateSport(true));
+    updateSport();
 
     form.querySelectorAll('[data-mp4-combobox]').forEach((combobox) => {
         const input = combobox.querySelector('[data-mp4-input]');
@@ -203,10 +246,11 @@ document.querySelectorAll('[data-event-form]').forEach((form) => {
         });
         document.addEventListener('pointerdown', event => {
             if (!combobox.contains(event.target)) hide();
-        });
+        }, { signal });
     });
 
     form.addEventListener('submit', (event) => {
+        if (isBasketball()) return;
         for (const field of fields) {
             const input = field.querySelector('[data-sports-input]');
             const unchanged = form.dataset.mode === 'edit' && input.value.trim() === field.dataset.originalName;
@@ -222,5 +266,9 @@ document.querySelectorAll('[data-event-form]').forEach((form) => {
     document.addEventListener('pointerdown', (event) => {
         if (!form.contains(event.target)) fields.forEach(field => searchers.get(field)?.hide());
         else fields.filter(field => !field.contains(event.target)).forEach(field => searchers.get(field)?.hide());
-    });
-});
+    }, { signal });
+};
+
+export function initializeEventForms(root) {
+    root.querySelectorAll('[data-event-form]').forEach(initializeEventForm);
+}

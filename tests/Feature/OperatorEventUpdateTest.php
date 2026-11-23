@@ -52,8 +52,8 @@ class OperatorEventUpdateTest extends TestCase
         config(['services.sportsdata.key' => 'test-key', 'services.sportsdata.account' => 'test-account']);
         Http::fake([
             '*/competitions/2' => Http::response(['data' => ['id' => 2, 'name' => 'Premier League']]),
-            '*/clubs/101' => Http::response(['data' => ['id' => 101, 'name' => 'Ipswich Town']]),
-            '*/clubs/102' => Http::response(['data' => ['id' => 102, 'name' => 'Liverpool']]),
+            '*/clubs/101' => Http::response(['data' => ['id' => 101, 'name' => 'Ipswich Town', 'display_name' => 'Ipswich']]),
+            '*/clubs/102' => Http::response(['data' => ['id' => 102, 'name' => 'Liverpool', 'display_name' => 'LIV']]),
         ]);
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['competition' => 'Old League', 'home_team' => 'Old Home', 'away_team' => 'Old Away']);
