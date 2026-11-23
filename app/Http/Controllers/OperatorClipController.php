@@ -7,13 +7,17 @@ use App\ClipType;
 use App\Exceptions\ClipArchiveException;
 use App\Models\Clip;
 use App\Services\ClipArchiveService;
+use App\Services\ClipProxyPreviewService;
 use App\Services\ClipTagBuilder;
+use App\Services\FinalHighlightStorage;
 use App\Services\MimirApprovalLogger;
 use App\Services\SportsDataClient;
 use App\Services\StreamcutContextService;
+use App\Sport;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -21,7 +25,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class OperatorClipController extends Controller
 {
-    public function __construct(private readonly ClipTagBuilder $tagBuilder) {}
+    public function __construct(private readonly ClipTagBuilder $tagBuilder, private readonly FinalHighlightStorage $finalHighlights) {}
 
     public function show(Clip $clip): RedirectResponse
     {
@@ -56,10 +60,11 @@ class OperatorClipController extends Controller
         ]);
     }
 
-    public function context(Clip $clip, StreamcutContextService $context): JsonResponse
+    public function context(Clip $clip, StreamcutContextService $context, ClipProxyPreviewService $proxy): JsonResponse
     {
         try {
             $clip = $context->ensure($clip);
+            $preview = $proxy->ensure($clip);
         } catch (ClipArchiveException $exception) {
             return response()->json([
                 'message' => $exception->getMessage(),
@@ -68,12 +73,11 @@ class OperatorClipController extends Controller
         }
 
         return response()->json([
-            'url' => str_ends_with((string) $clip->context_video_path, '.m3u8')
-                ? route('operator.clips.context.hls', [$clip, 'index.m3u8'])
-                : route('operator.clips.context.video', $clip),
-            'format' => str_ends_with((string) $clip->context_video_path, '.m3u8') ? 'hls' : 'mp4',
-            'cutIn' => $clip->cut_in_seconds ?? $clip->context_cut_in_seconds,
-            'cutOut' => $clip->cut_out_seconds ?? $clip->context_cut_out_seconds,
+            'url' => route('operator.clips.proxy.hls', [$clip, 'index.m3u8']),
+            'format' => 'hls',
+            'cutIn' => ($clip->cut_in_seconds ?? $clip->context_cut_in_seconds) - $preview['cut_offset'],
+            'cutOut' => ($clip->cut_out_seconds ?? $clip->context_cut_out_seconds) - $preview['cut_offset'],
+            'cutOffset' => $preview['cut_offset'],
             'before' => $clip->event->fineCutBeforeSeconds(),
             'after' => $clip->event->fineCutAfterSeconds(),
         ]);
@@ -87,6 +91,23 @@ class OperatorClipController extends Controller
     public function contextHls(Clip $clip, string $file): StreamedResponse
     {
         return $this->streamHls($clip, $clip->context_video_path, $file);
+    }
+
+    public function proxyHls(Clip $clip, string $file, ClipProxyPreviewService $proxy): StreamedResponse
+    {
+        abort_unless(preg_match('/^(?:index\.m3u8|segment-\d{5}\.ts)$/', $file), 404);
+        try {
+            $preview = $proxy->ensure($clip);
+        } catch (ClipArchiveException $exception) {
+            abort(404);
+        }
+        $path = dirname($preview['path']).'/'.$file;
+        abort_unless(Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->response($path, null, [
+            'Content-Type' => $file === 'index.m3u8' ? 'application/vnd.apple.mpegurl' : 'video/mp2t',
+            'Cache-Control' => 'private, max-age=3600',
+        ]);
     }
 
     private function streamHls(Clip $clip, ?string $path, string $file): StreamedResponse
@@ -105,10 +126,19 @@ class OperatorClipController extends Controller
 
     private function streamVideo(Request $request, Clip $clip, ?string $path): StreamedResponse
     {
-        abort_unless($path && preg_match('~^approved-clips/'.$clip->event_id.'/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.mp4$~i', $path)
-            && Storage::disk('local')->exists($path), 404);
-
-        $size = Storage::disk('local')->size($path);
+        $remote = $this->finalHighlights->isRemotePath($path);
+        if ($remote) {
+            abort_unless(preg_match('~^final_highlights/events/event-'.$clip->event_id.'/clip-'.$clip->id.'/final-[0-9a-f]{16}\.mp4$~', $path), 404);
+            try {
+                $size = $this->finalHighlights->size($path);
+            } catch (ClipArchiveException) {
+                abort(503, 'Video trenutno nije dostupan.');
+            }
+        } else {
+            abort_unless($path && preg_match('~^approved-clips/'.$clip->event_id.'/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.mp4$~i', $path)
+                && Storage::disk('local')->exists($path), 404);
+            $size = Storage::disk('local')->size($path);
+        }
         abort_unless($size > 0, 404);
         $start = 0;
         $end = $size - 1;
@@ -134,6 +164,12 @@ class OperatorClipController extends Controller
         ];
         if ($status === 206) {
             $headers['Content-Range'] = "bytes {$start}-{$end}/{$size}";
+        }
+
+        if ($remote) {
+            return response()->stream(function () use ($path, $start, $end): void {
+                $this->finalHighlights->stream($path, $start, $end);
+            }, $status, $headers);
         }
 
         $file = Storage::disk('local')->path($path);
@@ -162,9 +198,8 @@ class OperatorClipController extends Controller
 
     public function players(Request $request, Clip $clip): JsonResponse
     {
-        $event = $clip->event;
         $team = $request->validate([
-            'team' => ['required', Rule::in([$event->home_team, $event->away_team])],
+            'team' => ['required', Rule::in($clip->reviewTeamNames())],
         ])['team'];
 
         $players = $this->playersForTeam($clip, $team);
@@ -178,13 +213,14 @@ class OperatorClipController extends Controller
 
     public function tags(Request $request, Clip $clip): JsonResponse
     {
-        $event = $clip->event;
         $data = $request->validate([
-            'team' => ['required', Rule::in([$event->home_team, $event->away_team])],
+            'team' => ['required', Rule::in($clip->reviewTeamNames())],
             'player' => ['nullable', 'string', 'max:255'],
         ]);
 
-        if (filled($data['player'] ?? null)) {
+        $savedSelection = $clip->team_name === $data['team']
+            && $clip->player_name === ($data['player'] ?? null);
+        if (filled($data['player'] ?? null) && ! $savedSelection) {
             $players = $this->playersForTeam($clip, $data['team']);
 
             if ($players === null) {
@@ -196,7 +232,9 @@ class OperatorClipController extends Controller
             }
         }
 
-        return response()->json(['tags' => $this->tagBuilder->build($clip, $data['team'], $data['player'] ?? null)]);
+        $tags = $this->tagBuilder->build($clip, $data['team'], $data['player'] ?? null);
+
+        return response()->json(['tags' => $tags, 'groups' => ClipTagBuilder::groups($tags)]);
     }
 
     public function approve(Clip $clip, ClipArchiveService $archive, StreamcutContextService $context, MimirApprovalLogger $mimirLogger): RedirectResponse
@@ -204,8 +242,12 @@ class OperatorClipController extends Controller
         if (str_ends_with((string) $clip->video_path, '.m3u8')) {
             try {
                 $clip = $context->ensure($clip);
-                $path = $archive->trimStoredContext($clip, $clip->context_cut_in_seconds, $clip->context_cut_out_seconds);
+                $localPath = $archive->trimStoredContext($clip, $clip->context_cut_in_seconds, $clip->context_cut_out_seconds);
+                $path = $this->finalHighlights->publish($clip, $localPath);
             } catch (ClipArchiveException $exception) {
+                if (isset($localPath)) {
+                    $archive->deleteArchivedMedia($localPath);
+                }
                 throw ValidationException::withMessages(['cut_out_seconds' => $exception->getMessage()]);
             }
             $oldPath = $clip->video_path;
@@ -213,7 +255,13 @@ class OperatorClipController extends Controller
                 $clip->update(['video_path' => $path, 'status' => ClipStatus::Approved]);
             } catch (\Throwable $exception) {
                 $archive->deleteArchivedMedia($path);
+                if ($path !== $localPath) {
+                    $archive->deleteArchivedMedia($localPath);
+                }
                 throw $exception;
+            }
+            if ($path !== $localPath) {
+                $archive->deleteArchivedMedia($localPath);
             }
             $archive->deleteArchivedMedia($oldPath);
             $mimirLogger->record($clip);
@@ -226,8 +274,12 @@ class OperatorClipController extends Controller
             try {
                 $start = (int) ($clip->cut_in_seconds ?? 0);
                 $end = (int) ($clip->cut_out_seconds ?? ($start + $clip->duration_seconds));
-                $path = $archive->archiveRemoteMp4($clip->event, $clip->source_video_url, $start, $end);
+                $localPath = $archive->archiveRemoteMp4($clip->event, $clip->source_video_url, $start, $end);
+                $path = $this->finalHighlights->publish($clip, $localPath);
             } catch (ClipArchiveException $exception) {
+                if (isset($localPath)) {
+                    $archive->deleteArchivedMedia($localPath);
+                }
                 throw ValidationException::withMessages(['cut_out_seconds' => $exception->getMessage()]);
             }
         }
@@ -235,7 +287,13 @@ class OperatorClipController extends Controller
             $clip->update(['status' => ClipStatus::Approved, 'video_path' => $path ?? $clip->video_path]);
         } catch (\Throwable $exception) {
             $archive->deleteArchivedMedia($path);
+            if (isset($localPath) && $path !== $localPath) {
+                $archive->deleteArchivedMedia($localPath);
+            }
             throw $exception;
+        }
+        if ($path && isset($localPath) && $path !== $localPath) {
+            $archive->deleteArchivedMedia($localPath);
         }
         if ($path && $oldPosterPath) {
             Storage::disk('local')->delete($oldPosterPath);
@@ -250,15 +308,19 @@ class OperatorClipController extends Controller
         $event = $clip->event;
         $data = $request->validate([
             'decision' => ['required', Rule::in(['approve', 'decline'])],
-            'type' => ['required', Rule::enum(ClipType::class)],
-            'team_name' => ['required', Rule::in([$event->home_team, $event->away_team])],
+            'type' => ['required', Rule::enum(ClipType::class)->only([
+                ...ClipType::forSport($event->sport),
+                ...ClipType::operatorTypes($event->sport),
+            ])],
+            'team_name' => ['required', Rule::in($clip->reviewTeamNames())],
             'player_name' => ['nullable', 'string', 'max:255'],
             'minute' => ['nullable', 'integer', 'between:0,130'],
-            'home_score_at_clip' => ['nullable', 'integer', 'between:0,99'],
-            'away_score_at_clip' => ['nullable', 'integer', 'between:0,99'],
+            'home_score_at_clip' => ['nullable', 'integer', 'between:0,'.($event->sport === Sport::Basketball ? 255 : 99)],
+            'away_score_at_clip' => ['nullable', 'integer', 'between:0,'.($event->sport === Sport::Basketball ? 255 : 99)],
             'rating' => ['required', 'integer', 'between:1,10'],
             'cut_in_seconds' => ['nullable', 'integer', 'min:0', 'required_with:cut_out_seconds'],
             'cut_out_seconds' => ['nullable', 'integer', 'min:1', 'gt:cut_in_seconds', 'required_with:cut_in_seconds'],
+            'pivot_milliseconds' => ['nullable', 'integer', 'min:0', 'max:65535000'],
         ]);
 
         $team = array_key_exists('team_name', $data) ? $data['team_name'] : $clip->team_name;
@@ -304,7 +366,7 @@ class OperatorClipController extends Controller
             if ($data['cut_in_seconds'] < 0 || $data['cut_out_seconds'] <= $data['cut_in_seconds'] || $data['cut_out_seconds'] > $maxEnd) {
                 throw ValidationException::withMessages(['cut_out_seconds' => 'Izaberite rez unutar sačuvanog materijala.']);
             }
-        } elseif (($clip->video_path && str_starts_with($clip->video_path, 'approved-clips/')) || $clip->isUnarchivedLiveCut()) {
+        } elseif (($clip->video_path && (str_starts_with($clip->video_path, 'approved-clips/') || $this->finalHighlights->isRemotePath($clip->video_path))) || $clip->isUnarchivedLiveCut()) {
             unset($data['cut_in_seconds'], $data['cut_out_seconds']);
             $data['duration_seconds'] = $clip->duration_seconds;
         } elseif (blank($clip->source_video_url)) {
@@ -321,6 +383,9 @@ class OperatorClipController extends Controller
         if ($data['duration_seconds'] > 65535) {
             throw ValidationException::withMessages(['cut_out_seconds' => 'Izabrani rez je predugačak.']);
         }
+        if (isset($data['pivot_milliseconds']) && $data['pivot_milliseconds'] > $data['duration_seconds'] * 1000) {
+            throw ValidationException::withMessages(['pivot_milliseconds' => 'Pivot mora biti unutar izabranog klipa.']);
+        }
 
         $decision = $data['decision'];
         unset($data['decision']);
@@ -331,15 +396,23 @@ class OperatorClipController extends Controller
         $newVideoPath = null;
         if ($hasContext && $decision === 'approve') {
             try {
-                $newVideoPath = $archive->trimStoredContext($clip, (int) $data['cut_in_seconds'], (int) $data['cut_out_seconds']);
+                $localPath = $archive->trimStoredContext($clip, (int) $data['cut_in_seconds'], (int) $data['cut_out_seconds']);
+                $newVideoPath = $this->finalHighlights->publish($clip, $localPath);
             } catch (ClipArchiveException $exception) {
+                if (isset($localPath)) {
+                    $archive->deleteArchivedMedia($localPath);
+                }
                 throw ValidationException::withMessages(['cut_out_seconds' => $exception->getMessage()]);
             }
             $data['video_path'] = $newVideoPath;
         } elseif ($decision === 'approve' && ! $clip->video_path && $this->hasMp4Source($clip)) {
             try {
-                $newVideoPath = $archive->archiveRemoteMp4($event, $clip->source_video_url, (int) $data['cut_in_seconds'], (int) $data['cut_out_seconds']);
+                $localPath = $archive->archiveRemoteMp4($event, $clip->source_video_url, (int) $data['cut_in_seconds'], (int) $data['cut_out_seconds']);
+                $newVideoPath = $this->finalHighlights->publish($clip, $localPath);
             } catch (ClipArchiveException $exception) {
+                if (isset($localPath)) {
+                    $archive->deleteArchivedMedia($localPath);
+                }
                 throw ValidationException::withMessages(['cut_out_seconds' => $exception->getMessage()]);
             }
             $data['video_path'] = $newVideoPath;
@@ -348,7 +421,13 @@ class OperatorClipController extends Controller
             $clip->update($data);
         } catch (\Throwable $exception) {
             $archive->deleteArchivedMedia($newVideoPath);
+            if (isset($localPath) && $newVideoPath !== $localPath) {
+                $archive->deleteArchivedMedia($localPath);
+            }
             throw $exception;
+        }
+        if ($newVideoPath && isset($localPath) && $newVideoPath !== $localPath) {
+            $archive->deleteArchivedMedia($localPath);
         }
         if ($newVideoPath && $oldVideoPath && $oldVideoPath !== $newVideoPath && $oldVideoPath !== $clip->context_video_path) {
             $archive->deleteArchivedMedia($oldVideoPath);
@@ -366,6 +445,127 @@ class OperatorClipController extends Controller
         return back()->with('status', $message)->with('open_clip_modal', $clip->id);
     }
 
+    public function updateMetadata(Request $request, Clip $clip, ClipArchiveService $archive): JsonResponse
+    {
+        $event = $clip->event;
+        $data = $request->validate([
+            'type' => ['required', Rule::enum(ClipType::class)->only([
+                ...ClipType::forSport($event->sport),
+                ...ClipType::operatorTypes($event->sport),
+            ])],
+            'team_name' => ['required', Rule::in($clip->reviewTeamNames())],
+            'player_name' => ['nullable', 'string', 'max:255'],
+            'rating' => ['required', 'integer', 'between:1,10'],
+            'trim_in_seconds' => ['sometimes', 'required', 'numeric', 'min:0', 'required_with:trim_out_seconds'],
+            'trim_out_seconds' => ['sometimes', 'required', 'numeric', 'gt:trim_in_seconds', 'required_with:trim_in_seconds'],
+            'pivot_milliseconds' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:65535000'],
+        ]);
+
+        $trimRequested = isset($data['trim_in_seconds'], $data['trim_out_seconds']);
+        if ($trimRequested) {
+            $trimIn = round((float) $data['trim_in_seconds'], 2);
+            $trimOut = round((float) $data['trim_out_seconds'], 2);
+            if ($clip->status !== ClipStatus::Approved
+                || (! $clip->video_path && ! $this->hasMp4Source($clip))
+                || ($clip->video_path && str_ends_with($clip->video_path, '.m3u8'))
+                || $trimOut <= $trimIn || $trimOut > $clip->duration_seconds) {
+                throw ValidationException::withMessages(['trim_out_seconds' => 'Izaberite rez unutar sačuvanog finalnog videa.']);
+            }
+            $duration = round($trimOut - $trimIn, 2);
+            if (isset($data['pivot_milliseconds']) && $data['pivot_milliseconds'] > $duration * 1000) {
+                throw ValidationException::withMessages(['pivot_milliseconds' => 'Pivot mora biti unutar izabranog reza.']);
+            }
+        } elseif (isset($data['pivot_milliseconds']) && $data['pivot_milliseconds'] > $clip->duration_seconds * 1000) {
+            throw ValidationException::withMessages(['pivot_milliseconds' => 'Pivot mora biti unutar klipa.']);
+        }
+
+        $data['player_name'] = filled($data['player_name'] ?? null) ? trim($data['player_name']) : null;
+        $data['tags'] = $this->tagBuilder->build($clip, $data['team_name'], $data['player_name']);
+        unset($data['trim_in_seconds'], $data['trim_out_seconds']);
+
+        $oldVideoPath = $clip->video_path;
+        $newVideoPath = null;
+        $localPath = null;
+        if ($trimRequested && (! $oldVideoPath || $trimIn > 0 || $trimOut < $clip->duration_seconds)) {
+            try {
+                $localPath = $oldVideoPath
+                    ? $archive->trimFinishedClip($clip, $trimIn, $trimOut)
+                    : $archive->archiveRemoteMp4($event, $clip->source_video_url,
+                        (int) ($clip->cut_in_seconds ?? 0) + $trimIn,
+                        (int) ($clip->cut_in_seconds ?? 0) + $trimOut);
+                $newVideoPath = $this->finalHighlights->publish($clip, $localPath);
+                $data['video_path'] = $newVideoPath;
+                $data['duration_seconds'] = (int) ceil($duration);
+                if ($this->hasMp4Source($clip) && $clip->cut_in_seconds !== null) {
+                    $data['cut_in_seconds'] = (int) floor($clip->cut_in_seconds + $trimIn);
+                    $data['cut_out_seconds'] = (int) ceil($clip->cut_in_seconds + $trimOut);
+                }
+            } catch (ClipArchiveException $exception) {
+                $archive->deleteArchivedMedia($localPath);
+                throw ValidationException::withMessages(['trim_out_seconds' => $exception->getMessage()]);
+            } catch (\Throwable $exception) {
+                $archive->deleteArchivedMedia($localPath);
+                throw $exception;
+            }
+        }
+
+        try {
+            $clip->update($data);
+        } catch (\Throwable $exception) {
+            $archive->deleteArchivedMedia($newVideoPath);
+            if ($localPath !== $newVideoPath) {
+                $archive->deleteArchivedMedia($localPath);
+            }
+            throw $exception;
+        }
+        if ($newVideoPath) {
+            if ($localPath !== $newVideoPath) {
+                $archive->deleteArchivedMedia($localPath);
+            }
+            if ($oldVideoPath && $oldVideoPath !== $clip->context_video_path
+                && ! Clip::query()->where('video_path', $oldVideoPath)->orWhere('context_video_path', $oldVideoPath)->exists()) {
+                try {
+                    $archive->deleteArchivedMedia($oldVideoPath);
+                } catch (\Throwable $exception) {
+                    Log::warning('clip.trim_old_media_cleanup_failed', ['clip_id' => $clip->id, 'exception' => $exception]);
+                }
+            }
+        }
+
+        return response()->json(['message' => $newVideoPath ? 'Klip je skraćen i sačuvan.' : 'Podaci o klipu su sačuvani.']);
+    }
+
+    public function destroy(Clip $clip, ClipArchiveService $archive): JsonResponse
+    {
+        $paths = array_unique(array_filter([$clip->video_path, $clip->context_video_path]));
+        $clip->delete();
+        $mediaCleanupFailed = false;
+
+        foreach ($paths as $path) {
+            if (! $this->isClipArchivePath($clip, $path)
+                || Clip::query()->where('video_path', $path)->orWhere('context_video_path', $path)->exists()) {
+                continue;
+            }
+
+            try {
+                $archive->deleteArchivedMedia($path);
+            } catch (\Throwable $exception) {
+                $mediaCleanupFailed = true;
+                Log::warning('clip.delete_media_failed', [
+                    'clip_id' => $clip->id,
+                    'path' => $path,
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
+
+        return response()->json([
+            'message' => $mediaCleanupFailed
+                ? 'Klip je obrisan, ali video fajl nije mogao da se ukloni.'
+                : 'Klip je obrisan.',
+        ]);
+    }
+
     public function decline(Clip $clip): RedirectResponse
     {
         $clip->update(['status' => ClipStatus::Declined]);
@@ -377,6 +577,15 @@ class OperatorClipController extends Controller
     {
         return filled($clip->source_video_url)
             && str_ends_with(strtolower((string) parse_url($clip->source_video_url, PHP_URL_PATH)), '.mp4');
+    }
+
+    private function isClipArchivePath(Clip $clip, string $path): bool
+    {
+        if ($this->finalHighlights->isRemotePath($path)) {
+            return str_starts_with($path, "final_highlights/events/event-{$clip->event_id}/clip-{$clip->id}/");
+        }
+
+        return preg_match('~^approved-clips/'.$clip->event_id.'/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\.mp4|/index\.m3u8)$~i', $path) === 1;
     }
 
     /**
@@ -393,7 +602,11 @@ class OperatorClipController extends Controller
     private function playersForTeam(Clip $clip, string $team): ?array
     {
         $event = $clip->event;
-        $club = $team === $event->home_team ? $event->homeClub() : $event->awayClub();
+        $club = match ($clip->teamSide($team)) {
+            'home' => $event->homeClub(),
+            'away' => $event->awayClub(),
+            default => null,
+        };
         $clubId = $club['id'] ?? null;
 
         return $clubId ? app(SportsDataClient::class)->clubPlayers((int) $clubId) : null;

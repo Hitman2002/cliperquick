@@ -5,15 +5,20 @@ namespace Tests\Feature;
 use App\ClipStatus;
 use App\ClipType;
 use App\Exceptions\ClipArchiveException;
+use App\Exceptions\FinalHighlightStorageException;
+use App\Jobs\SendMimirApprovedClip;
 use App\Models\Clip;
 use App\Models\Event;
 use App\Models\MimirStream;
 use App\Models\User;
 use App\Services\ClipArchiveService;
+use App\Services\FinalHighlightStorage;
 use App\Services\MimirApprovalLogger;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -21,9 +26,237 @@ class OperatorClipsTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_operator_trims_a_finished_clip_and_moves_its_pivot_into_the_new_cut(): void
+    {
+        Http::fake();
+        $event = Event::factory()->create();
+        $clip = Clip::factory()->for($event)->create([
+            'status' => ClipStatus::Approved,
+            'team_name' => $event->home_team,
+            'duration_seconds' => 30,
+        ]);
+        $oldPath = "approved-clips/{$event->id}/123e4567-e89b-12d3-a456-426614174000.mp4";
+        $localPath = "approved-clips/{$event->id}/223e4567-e89b-12d3-a456-426614174000.mp4";
+        $newPath = "final_highlights/events/event-{$event->id}/clip-{$clip->id}/final-0123456789abcdef.mp4";
+        $clip->update(['video_path' => $oldPath]);
+
+        $this->mock(ClipArchiveService::class, function ($mock) use ($clip, $oldPath, $localPath): void {
+            $mock->shouldReceive('trimFinishedClip')->once()->withArgs(fn ($selected, $start, $end) => $selected->is($clip) && $start === 5.04 && $end === 20.08)->andReturn($localPath);
+            $mock->shouldReceive('deleteArchivedMedia')->once()->with($localPath);
+            $mock->shouldReceive('deleteArchivedMedia')->once()->with($oldPath);
+        });
+        $this->mock(FinalHighlightStorage::class, function ($mock) use ($clip, $localPath, $newPath): void {
+            $mock->shouldReceive('publish')->once()->withArgs(fn ($selected, $path) => $selected->is($clip) && $path === $localPath)->andReturn($newPath);
+        });
+
+        $this->actingAs(User::factory()->create(['role' => 'operator']))
+            ->patchJson(route('operator.clips.metadata.update', $clip), [
+                'type' => $clip->type->value,
+                'team_name' => $event->home_team,
+                'rating' => 8,
+                'trim_in_seconds' => 5.04,
+                'trim_out_seconds' => 20.08,
+                'pivot_milliseconds' => 7000,
+            ])->assertOk();
+
+        $clip->refresh();
+        $this->assertSame($newPath, $clip->video_path);
+        $this->assertSame(16, $clip->duration_seconds);
+        $this->assertSame(7000, $clip->pivot_milliseconds);
+    }
+
+    public function test_failed_storage_transfer_keeps_finished_clip_and_metadata_unchanged(): void
+    {
+        $event = Event::factory()->create();
+        $clip = Clip::factory()->for($event)->create([
+            'status' => ClipStatus::Approved,
+            'team_name' => $event->home_team,
+            'rating' => 5,
+            'duration_seconds' => 26,
+        ]);
+        $originalPath = "final_highlights/events/event-{$event->id}/clip-{$clip->id}/final-0123456789abcdef.mp4";
+        $temporaryPath = "approved-clips/{$event->id}/123e4567-e89b-12d3-a456-426614174000.mp4";
+        $clip->update(['video_path' => $originalPath]);
+        $this->mock(ClipArchiveService::class, function ($mock) use ($clip, $temporaryPath): void {
+            $mock->shouldReceive('trimFinishedClip')->once()->withArgs(fn ($selected, $start, $end) => $selected->is($clip) && $start === 0.0 && $end === 22.29)->andReturn($temporaryPath);
+            $mock->shouldReceive('deleteArchivedMedia')->once()->with($temporaryPath);
+        });
+        $this->mock(FinalHighlightStorage::class, function ($mock): void {
+            $mock->shouldReceive('publish')->once()->andThrow(new FinalHighlightStorageException('Storage Box trenutno nije dostupan. Pokušajte ponovo.'));
+        });
+
+        $this->actingAs(User::factory()->create(['role' => 'operator']))
+            ->patchJson(route('operator.clips.metadata.update', $clip), [
+                'type' => ClipType::Goal->value,
+                'team_name' => $event->home_team,
+                'rating' => 8,
+                'trim_in_seconds' => 0,
+                'trim_out_seconds' => 22.29,
+            ])->assertUnprocessable()->assertJsonValidationErrors('trim_out_seconds');
+
+        $clip->refresh();
+        $this->assertSame($originalPath, $clip->video_path);
+        $this->assertSame(26, $clip->duration_seconds);
+        $this->assertSame(5, $clip->rating);
+        $this->assertSame(ClipStatus::Approved, $clip->status);
+    }
+
+    public function test_finished_clip_rejects_a_pivot_outside_the_trim_without_replacing_media(): void
+    {
+        $event = Event::factory()->create();
+        $clip = Clip::factory()->for($event)->create([
+            'status' => ClipStatus::Approved,
+            'team_name' => $event->home_team,
+            'duration_seconds' => 30,
+            'video_path' => "approved-clips/{$event->id}/123e4567-e89b-12d3-a456-426614174000.mp4",
+        ]);
+
+        $this->actingAs(User::factory()->create(['role' => 'operator']))
+            ->patchJson(route('operator.clips.metadata.update', $clip), [
+                'type' => $clip->type->value,
+                'team_name' => $event->home_team,
+                'rating' => 8,
+                'trim_in_seconds' => 5,
+                'trim_out_seconds' => 10,
+                'pivot_milliseconds' => 6000,
+            ])->assertJsonValidationErrors('pivot_milliseconds');
+
+        $this->assertSame(30, $clip->fresh()->duration_seconds);
+    }
+
+    public function test_operator_can_trim_a_finished_clip_from_its_dvr_when_no_final_file_exists(): void
+    {
+        Http::fake();
+        $event = Event::factory()->create();
+        $clip = Clip::factory()->for($event)->create([
+            'status' => ClipStatus::Approved,
+            'type' => ClipType::Goal,
+            'team_name' => $event->home_team,
+            'video_path' => null,
+            'source_video_url' => 'https://video.example.test/match.mp4',
+            'cut_in_seconds' => 100,
+            'cut_out_seconds' => 130,
+            'duration_seconds' => 30,
+        ]);
+        $localPath = "approved-clips/{$event->id}/223e4567-e89b-12d3-a456-426614174000.mp4";
+        $newPath = "final_highlights/events/event-{$event->id}/clip-{$clip->id}/final-0123456789abcdef.mp4";
+        $this->mock(ClipArchiveService::class, function ($mock) use ($event, $localPath): void {
+            $mock->shouldReceive('archiveRemoteMp4')->once()->withArgs(fn ($selected, $url, $start, $end) => $selected->is($event) && $url === 'https://video.example.test/match.mp4' && $start === 105.04 && $end === 120.08)->andReturn($localPath);
+            $mock->shouldReceive('deleteArchivedMedia')->once()->with($localPath);
+        });
+        $this->mock(FinalHighlightStorage::class, function ($mock) use ($localPath, $newPath): void {
+            $mock->shouldReceive('publish')->once()->withArgs(fn ($selected, $path) => $path === $localPath)->andReturn($newPath);
+        });
+
+        $this->actingAs(User::factory()->create(['role' => 'operator']))
+            ->patchJson(route('operator.clips.metadata.update', $clip), [
+                'type' => ClipType::Goal->value,
+                'team_name' => $event->home_team,
+                'rating' => 8,
+                'trim_in_seconds' => 5.04,
+                'trim_out_seconds' => 20.08,
+            ])->assertOk();
+
+        $clip->refresh();
+        $this->assertSame($newPath, $clip->video_path);
+        $this->assertSame(105, $clip->cut_in_seconds);
+        $this->assertSame(121, $clip->cut_out_seconds);
+        $this->assertSame(16, $clip->duration_seconds);
+    }
+
+    public function test_operator_updates_clip_metadata_without_changing_its_video_or_status(): void
+    {
+        Http::fake();
+        $event = Event::factory()->create(['home_team' => 'Spain', 'away_team' => 'Argentina']);
+        $clip = Clip::factory()->for($event)->create([
+            'status' => ClipStatus::Approved,
+            'type' => ClipType::Goal,
+            'team_name' => 'Spain',
+            'player_name' => 'Old player',
+            'rating' => 5,
+            'video_path' => 'approved-clips/'.$event->id.'/123e4567-e89b-12d3-a456-426614174000.mp4',
+        ]);
+
+        $this->actingAs(User::factory()->create(['role' => 'operator']))
+            ->patchJson(route('operator.clips.metadata.update', $clip), [
+                'type' => ClipType::BigChance->value,
+                'team_name' => 'Argentina',
+                'player_name' => 'New player',
+                'rating' => 8,
+            ])->assertOk();
+
+        $clip->refresh();
+        $this->assertSame(ClipType::BigChance, $clip->type);
+        $this->assertSame('Argentina', $clip->team_name);
+        $this->assertSame('New player', $clip->player_name);
+        $this->assertSame(8, $clip->rating);
+        $this->assertSame(ClipStatus::Approved, $clip->status);
+        $this->assertSame('approved-clips/'.$event->id.'/123e4567-e89b-12d3-a456-426614174000.mp4', $clip->video_path);
+    }
+
+    public function test_operator_deletes_clip_and_only_its_archived_media(): void
+    {
+        Storage::fake('local');
+        $event = Event::factory()->create();
+        $clip = Clip::factory()->for($event)->create(['status' => ClipStatus::Approved]);
+        $clipPath = "approved-clips/{$event->id}/123e4567-e89b-12d3-a456-426614174000.mp4";
+        $unrelatedPath = "approved-clips/{$event->id}/223e4567-e89b-12d3-a456-426614174000.mp4";
+        Storage::disk('local')->put($clipPath, 'clip');
+        Storage::disk('local')->put($unrelatedPath, 'another clip');
+        $clip->update(['video_path' => $clipPath]);
+
+        $this->actingAs(User::factory()->create(['role' => 'operator']))
+            ->deleteJson(route('operator.clips.destroy', $clip))
+            ->assertOk();
+
+        $this->assertDatabaseMissing('clips', ['id' => $clip->id]);
+        Storage::disk('local')->assertMissing($clipPath);
+        Storage::disk('local')->assertExists($unrelatedPath);
+    }
+
+    public function test_deleting_clip_preserves_media_referenced_by_another_clip(): void
+    {
+        Storage::fake('local');
+        $event = Event::factory()->create();
+        $clipPath = "approved-clips/{$event->id}/123e4567-e89b-12d3-a456-426614174000.mp4";
+        Storage::disk('local')->put($clipPath, 'shared clip');
+        $clip = Clip::factory()->for($event)->create(['video_path' => $clipPath]);
+        Clip::factory()->for($event)->create(['context_video_path' => $clipPath]);
+
+        $this->actingAs(User::factory()->create(['role' => 'operator']))
+            ->deleteJson(route('operator.clips.destroy', $clip))
+            ->assertOk();
+
+        $this->assertDatabaseMissing('clips', ['id' => $clip->id]);
+        Storage::disk('local')->assertExists($clipPath);
+    }
+
+    public function test_clip_update_saves_pivot_and_rejects_one_beyond_duration(): void
+    {
+        Http::fake();
+        $event = Event::factory()->create();
+        $clip = Clip::factory()->for($event)->create(['video_path' => 'final_highlights/events/event-1/clip-1/final.mp4', 'duration_seconds' => 10]);
+        $operator = User::factory()->create(['role' => 'operator']);
+        $data = [
+            'decision' => 'decline',
+            'type' => $clip->type->value,
+            'team_name' => $event->home_team,
+            'rating' => 5,
+            'pivot_milliseconds' => 4500,
+        ];
+
+        $this->actingAs($operator)->patch(route('operator.clips.update', $clip), $data)->assertRedirect();
+        $this->assertSame(4500, $clip->fresh()->pivot_milliseconds);
+
+        $this->patch(route('operator.clips.update', $clip), [...$data, 'pivot_milliseconds' => 10001])
+            ->assertSessionHasErrors('pivot_milliseconds');
+        $this->assertSame(4500, $clip->fresh()->pivot_milliseconds);
+    }
+
     public function test_approving_clip_logs_mimir_json_with_received_recording_id_and_milliseconds(): void
     {
         Http::fake();
+        Queue::fake();
         Storage::fake('local');
         $logFile = tempnam(sys_get_temp_dir(), 'send_mimir_');
         config(['logging.channels.send_mimir.path' => $logFile]);
@@ -51,7 +284,8 @@ class OperatorClipsTest extends TestCase
                     });
             });
 
-            $this->postJson('/api/mimir_stream', [
+            config(['services.mimir.api_key' => str_repeat('m', 64)]);
+            $this->withToken(config('services.mimir.api_key'))->postJson('/api/mimir_stream', [
                 'ID' => '48bbfa00-9472-4467-9f75-c0c9466eb2ae',
                 'URL' => 'https://example.com/recording.mp4',
                 'Segments' => [],
@@ -78,22 +312,33 @@ class OperatorClipsTest extends TestCase
                 'hl_name' => 'Pedri',
                 'hl_type' => 'goal',
             ], json_decode($lines[0], true));
+            Queue::assertPushed(SendMimirApprovedClip::class, fn (SendMimirApprovedClip $job) => $job->clipId === $clip->id
+                && $job->payload['id'] === '48bbfa00-9472-4467-9f75-c0c9466eb2ae'
+                && $job->payload['start'] === 42000
+                && $job->payload['end'] === 60000);
         } finally {
             Log::forgetChannel('send_mimir');
             @unlink($logFile);
         }
     }
 
-    public function test_null_url_mimir_recording_is_used_when_approving_a_clip(): void
+    public function test_unrelated_null_url_mimir_recording_is_not_assigned_to_a_clip(): void
     {
-        $this->postJson('/api/mimir_stream', [
+        Queue::fake();
+        config(['services.mimir.api_key' => str_repeat('m', 64)]);
+        $this->withToken(config('services.mimir.api_key'))->postJson('/api/mimir_stream', [
             'ID' => 'recording-without-url',
             'URL' => null,
             'Segments' => [],
         ])->assertAccepted();
 
-        $clip = Clip::factory()->create();
-        $this->assertSame('recording-without-url', app(MimirApprovalLogger::class)->recordingIdFor($clip));
+        $clip = Clip::factory()->create([
+            'status' => ClipStatus::Approved,
+            'video_path' => 'approved-clips/1/test.mp4',
+        ]);
+        $this->assertNull(app(MimirApprovalLogger::class)->recordingIdFor($clip));
+        app(MimirApprovalLogger::class)->record($clip);
+        Queue::assertNotPushed(SendMimirApprovedClip::class);
     }
 
     public function test_mimir_recording_id_is_resolved_from_attached_ts_playlist(): void
@@ -221,6 +466,7 @@ class OperatorClipsTest extends TestCase
             'type' => ClipType::BigChance,
             'player_name' => 'Pedri',
             'source_video_url' => 'https://example.com/full-match.mp4',
+            'tags' => [['key' => 'variant', 'label' => 'Verzija', 'value' => 'main']],
         ]);
 
         $this->actingAs($operator)->get('/operator/clipers-combo')
@@ -230,7 +476,11 @@ class OperatorClipsTest extends TestCase
             ->assertSee('id="clip-'.$clip->id.'-modal"', false)
             ->assertSee('src="https://example.com/full-match.mp4"', false)
             ->assertSee('name="player_name" value="Pedri"', false)
-            ->assertSee('data-thumbnail-video', false)
+            ->assertSee('data-thumbnail-canvas', false)
+            ->assertDontSee('data-thumbnail-video', false)
+            ->assertSee('data-tag-group="match"', false)
+            ->assertSee('data-tag-group="player"', false)
+            ->assertSee('data-tag-group="clip"', false)
             ->assertSee('Thumbnail klipa')
             ->assertSee('name="decision" value="approve"', false)
             ->assertSee('name="decision" value="decline"', false)
@@ -493,6 +743,103 @@ class OperatorClipsTest extends TestCase
             ->assertUnprocessable();
     }
 
+    public function test_received_streamcut_team_and_player_remain_selected_through_review(): void
+    {
+        config(['services.sportsdata.key' => 'test-key', 'services.sportsdata.account' => 'test-account']);
+        Http::fake([
+            '*/clubs/34' => Http::response(['data' => ['id' => 34, 'name' => 'Paris Saint Germain']]),
+            '*/clubs/34/players*' => Http::response(['data' => [['display_name' => 'PSG player']]]),
+            '*/clubs/35' => Http::response(['data' => ['id' => 35, 'name' => 'Barcelona']]),
+            '*/clubs/35/players*' => Http::response(['data' => [['display_name' => 'Barcelona player']]]),
+            '*' => Http::response(['data' => []]),
+        ]);
+
+        $event = Event::factory()->create([
+            'home_team' => 'Paris Saint Germain',
+            'away_team' => 'Barcelona',
+            'home_club_api_id' => 34,
+            'away_club_api_id' => 35,
+        ]);
+        $jobId = '0123456789abcdef';
+        DB::table('streamcut_jobs')->insert([
+            'id' => $jobId, 'event_id' => $event->id, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        foreach ([
+            ['team' => 'FC Barcelona', 'side' => 'away', 'player' => 'PSG player'],
+            ['team' => 'Paris Saint-Germain', 'side' => 'home', 'player' => 'PSG player'],
+        ] as $index => $received) {
+            $clip = Clip::factory()->for($event)->create([
+                'status' => ClipStatus::Pending,
+                'team_name' => $received['team'],
+                'player_name' => $received['player'],
+            ]);
+            DB::table('streamcut_highlights')->insert([
+                'event_id' => $event->id,
+                'job_id' => $jobId,
+                'highlight_key' => hash('sha256', $jobId.$index),
+                'external_id' => 'received-'.$index,
+                'group_id' => 'group-'.$index,
+                'variant' => 'main',
+                'seq' => 1,
+                'state' => 'final',
+                'payload' => json_encode(['moments' => [['team' => ['side' => $received['side'], 'name' => $received['team']]]]], JSON_THROW_ON_ERROR),
+                'clip_id' => $clip->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $clips[$received['side']] = $clip;
+        }
+
+        $replay = Clip::factory()->for($event)->create([
+            'status' => ClipStatus::Pending,
+            'team_name' => 'FC Barcelona',
+            'player_name' => 'PSG player',
+        ]);
+        DB::table('streamcut_highlights')->insert([
+            'event_id' => $event->id,
+            'job_id' => $jobId,
+            'highlight_key' => hash('sha256', $jobId.'replay'),
+            'external_id' => 'received-replay',
+            'group_id' => 'group-0',
+            'variant' => 'replay',
+            'seq' => 1,
+            'state' => 'final',
+            'payload' => json_encode(['moments' => []], JSON_THROW_ON_ERROR),
+            'clip_id' => $replay->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs(User::factory()->create(['role' => 'operator']))
+            ->get(route('operator.workspace', ['section' => 'clipers-combo', 'clip' => $clips['away']->id]))
+            ->assertOk()
+            ->assertSee('value="FC Barcelona" selected', false)
+            ->assertSee('value="PSG player" data-player-input', false);
+
+        $this->getJson(route('operator.clips.players', ['clip' => $clips['away'], 'team' => 'FC Barcelona']))
+            ->assertOk()->assertExactJson(['players' => ['Barcelona player']]);
+        $this->getJson(route('operator.clips.players', ['clip' => $clips['home'], 'team' => 'Paris Saint-Germain']))
+            ->assertOk()->assertExactJson(['players' => ['PSG player']]);
+        $this->getJson(route('operator.clips.players', ['clip' => $replay, 'team' => 'FC Barcelona']))
+            ->assertOk()->assertExactJson(['players' => ['Barcelona player']]);
+        $this->getJson(route('operator.clips.tags', [
+            'clip' => $clips['away'], 'team' => 'FC Barcelona', 'player' => 'PSG player',
+        ]))->assertOk()->assertJsonFragment(['key' => 'team', 'label' => 'Tim', 'value' => 'FC Barcelona']);
+
+        $this->patch(route('operator.clips.update', $clips['away']), [
+            'decision' => 'approve',
+            'type' => $clips['away']->type->value,
+            'team_name' => 'FC Barcelona',
+            'player_name' => 'PSG player',
+            'rating' => 5,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertSame('FC Barcelona', $clips['away']->fresh()->team_name);
+        $this->assertSame('PSG player', $clips['away']->fresh()->player_name);
+        $this->assertSame(ClipStatus::Approved, $clips['away']->fresh()->status);
+    }
+
     public function test_player_tags_are_loaded_from_api_and_saved_with_the_clip(): void
     {
         config(['services.sportsdata.key' => 'test-key', 'services.sportsdata.account' => 'test-account']);
@@ -535,6 +882,9 @@ class OperatorClipsTest extends TestCase
             'team' => 'Spain',
             'player' => 'Pedri',
         ]))->assertOk()
+            ->assertJsonPath('groups.0.key', 'match')
+            ->assertJsonPath('groups.1.key', 'player')
+            ->assertJsonPath('groups.1.tags.0.value', 'Pedri')
             ->assertJsonFragment(['key' => 'preferred_foot', 'label' => 'Dominantna noga', 'value' => 'Leva'])
             ->assertJsonFragment(['key' => 'season', 'label' => 'Sezona', 'value' => '2026/27'])
             ->assertJsonFragment(['key' => 'nationality', 'label' => 'Državljanstvo', 'value' => 'Spain']);

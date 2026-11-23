@@ -9,6 +9,30 @@ class ClipTagBuilder
     public function __construct(private readonly SportsDataClient $sportsData) {}
 
     /**
+     * @param  array<int, array{key?: string, label: string, value: string}>  $tags
+     * @return array<int, array{key: string, label: string, tags: array<int, array{key?: string, label: string, value: string}>}>
+     */
+    public static function groups(array $tags): array
+    {
+        $groups = [
+            'clip' => ['key' => 'clip', 'label' => 'Klip', 'tags' => []],
+            'match' => ['key' => 'match', 'label' => 'Utakmica', 'tags' => []],
+            'player' => ['key' => 'player', 'label' => 'Igrač', 'tags' => []],
+        ];
+
+        foreach ($tags as $tag) {
+            $group = match ($tag['key'] ?? '') {
+                'team', 'club', 'competition', 'season' => 'match',
+                'player', 'first_name', 'last_name', 'nationality', 'birth_date', 'birth_city', 'birth_country', 'height', 'weight', 'preferred_foot' => 'player',
+                default => 'clip',
+            };
+            $groups[$group]['tags'][] = $tag;
+        }
+
+        return array_values(array_filter($groups, fn (array $group): bool => $group['tags'] !== []));
+    }
+
+    /**
      * Build a snapshot of the information known when the clip is reviewed.
      * Missing API fields are omitted instead of guessed.
      *
@@ -22,8 +46,17 @@ class ClipTagBuilder
         $this->add($tags, 'player', 'Igrač', $playerName);
         $this->add($tags, 'team', 'Tim', $team);
 
-        $club = $team === $event->home_team ? $event->homeClub() : $event->awayClub();
-        $clubId = $team === $event->home_team ? $event->home_club_api_id : $event->away_club_api_id;
+        $side = $clip->teamSide($team);
+        $club = match ($side) {
+            'home' => $event->homeClub(),
+            'away' => $event->awayClub(),
+            default => null,
+        };
+        $clubId = match ($side) {
+            'home' => $event->home_club_api_id,
+            'away' => $event->away_club_api_id,
+            default => null,
+        };
         $clubId ??= $club['id'] ?? null;
         $this->add($tags, 'club', 'Klub', $club['display_name'] ?? $club['name'] ?? null);
 

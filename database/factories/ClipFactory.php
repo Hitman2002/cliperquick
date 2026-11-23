@@ -5,6 +5,7 @@ namespace Database\Factories;
 use App\ClipType;
 use App\Models\Clip;
 use App\Models\Event;
+use App\Sport;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -27,7 +28,7 @@ class ClipFactory extends Factory
      */
     public function definition(): array
     {
-        $type = fake()->randomElement(ClipType::cases());
+        $type = fake()->randomElement(ClipType::forSport(Sport::Football));
 
         return [
             'event_id' => Event::factory(),

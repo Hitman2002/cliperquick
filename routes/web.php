@@ -2,12 +2,13 @@
 
 use App\Http\Controllers\AdminEventController;
 use App\Http\Controllers\AuthController;
-use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\MimirTestModeController;
 use App\Http\Controllers\OperatorClipController;
 use App\Http\Controllers\OperatorEventController;
-use App\Http\Controllers\OperatorStreamController;
 use App\Http\Controllers\OperatorStorageController;
+use App\Http\Controllers\OperatorStreamController;
 use App\Http\Controllers\OperatorWorkspaceController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\SportsDataSearchController;
 use App\Http\Controllers\StreamcutKickoffController;
 use Illuminate\Support\Facades\Route;
@@ -44,6 +45,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/operator/events/{event}', [OperatorEventController::class, 'show'])
         ->middleware('role:operator')
         ->name('operator.events.show');
+    Route::get('/operator/events/{event}/recording.mp4', [OperatorEventController::class, 'recording'])
+        ->middleware('role:operator')
+        ->name('operator.events.recording');
     Route::get('/operator/storage-box/{event}', [OperatorStorageController::class, 'show'])
         ->middleware('role:operator')
         ->name('operator.storage.show');
@@ -83,6 +87,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/operator/clips/{clip}/context-video/{file}', [OperatorClipController::class, 'contextHls'])
         ->middleware('role:operator')
         ->name('operator.clips.context.hls');
+    Route::get('/operator/clips/{clip}/proxy-video/{file}', [OperatorClipController::class, 'proxyHls'])
+        ->middleware('role:operator')
+        ->name('operator.clips.proxy.hls');
     Route::get('/operator/clips/{clip}/players', [OperatorClipController::class, 'players'])
         ->middleware('role:operator')
         ->name('operator.clips.players');
@@ -92,6 +99,12 @@ Route::middleware('auth')->group(function () {
     Route::patch('/operator/clips/{clip}', [OperatorClipController::class, 'update'])
         ->middleware('role:operator')
         ->name('operator.clips.update');
+    Route::patch('/operator/clips/{clip}/metadata', [OperatorClipController::class, 'updateMetadata'])
+        ->middleware('role:operator')
+        ->name('operator.clips.metadata.update');
+    Route::delete('/operator/clips/{clip}', [OperatorClipController::class, 'destroy'])
+        ->middleware('role:operator')
+        ->name('operator.clips.destroy');
     Route::patch('/operator/clips/{clip}/approve', [OperatorClipController::class, 'approve'])
         ->middleware('role:operator')
         ->name('operator.clips.approve');
@@ -102,6 +115,9 @@ Route::middleware('auth')->group(function () {
         ->middleware('role:operator')
         ->where('section', 'events|clipers-combo|storage-box|streams|profile|settings')
         ->name('operator.workspace');
+    Route::patch('/operator/settings/mimir-test-mode', [MimirTestModeController::class, 'update'])
+        ->middleware('role:operator')
+        ->name('operator.settings.mimir-test-mode.update');
     Route::get('/admin', [AdminEventController::class, 'index'])->middleware('role:admin')->name('admin');
     Route::patch('/admin/events/{event}/stream', [AdminEventController::class, 'updateStream'])
         ->middleware('role:admin')

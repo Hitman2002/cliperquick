@@ -8,6 +8,7 @@ use App\Models\Clip;
 use App\Models\Event;
 use App\Models\User;
 use App\Services\ClipArchiveService;
+use App\Services\ClipProxyPreviewService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -23,8 +24,8 @@ class StreamcutContextTest extends TestCase
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $event = Event::factory()->create();
-        $this->assertSame(20, $event->fineCutBeforeSeconds());
-        $this->assertSame(20, $event->fineCutAfterSeconds());
+        $this->assertSame(30, $event->fineCutBeforeSeconds());
+        $this->assertSame(30, $event->fineCutAfterSeconds());
 
         $this->actingAs($admin)->patch(route('admin.events.fine-cut.update', $event), [
             'fine_cut_before_seconds' => 15,
@@ -78,6 +79,8 @@ class StreamcutContextTest extends TestCase
         $this->mock(ClipArchiveService::class)
             ->shouldReceive('archiveHlsInterval')->once()
             ->andReturn(['path' => $contextPath, 'cut_in' => 0, 'cut_out' => 52]);
+        $this->mock(ClipProxyPreviewService::class)
+            ->shouldReceive('ensure')->andReturn(['path' => $contextPath, 'cut_offset' => 0.0]);
         app(ClipArchiveService::class)->shouldReceive('trimStoredContext')->once()
             ->withArgs(fn (Clip $value, int $start, int $end) => $value->id === $clip->id && $start === 18 && $end === 34)
             ->andReturn($finalPath);

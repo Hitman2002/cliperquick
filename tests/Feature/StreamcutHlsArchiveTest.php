@@ -33,7 +33,7 @@ class StreamcutHlsArchiveTest extends TestCase
             $name = "segment_{$index}.ts";
             $lines[] = '#EXT-X-PROGRAM-DATE-TIME:'.$start->addSeconds($index * 2)->toIso8601String();
             $lines[] = '#EXTINF:2.000,';
-            $lines[] = $name;
+            $lines[] = $name.'?v=testrevision';
             File::put($source.'/'.$name, "segment {$index}");
         }
         File::put($source.'/index.m3u8', implode("\n", $lines)."\n");

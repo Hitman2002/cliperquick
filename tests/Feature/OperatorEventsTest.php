@@ -5,12 +5,18 @@ namespace Tests\Feature;
 use App\ClipStatus;
 use App\ClipType;
 use App\Exceptions\ClipArchiveException;
+use App\Jobs\SendMimirApprovedClip;
 use App\Models\Clip;
 use App\Models\Event;
+use App\Models\MimirStream;
 use App\Models\User;
 use App\Services\ClipArchiveService;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Mockery\MockInterface;
 use Tests\TestCase;
@@ -88,12 +94,16 @@ class OperatorEventsTest extends TestCase
         $event = Event::factory()->finished()->create([
             'home_team' => 'Spain',
             'away_team' => 'Argentina',
+            'stream_url' => 'https://video.example.test/match.m3u8',
         ]);
 
         $this->actingAs($operator)->get("/operator/events/{$event->id}")
             ->assertOk()
             ->assertSee('Spain')
-            ->assertSee('Argentina');
+            ->assertSee('Argentina')
+            ->assertSee('<option value="goal"', false)
+            ->assertSee('<option value="penalty"', false)
+            ->assertSee('<option value="foul"', false);
     }
 
     public function test_guest_cannot_open_event_detail_page(): void
@@ -103,20 +113,131 @@ class OperatorEventsTest extends TestCase
         $this->get("/operator/events/{$event->id}")->assertRedirect('/login');
     }
 
-    public function test_event_page_lists_only_approved_clips_from_that_event(): void
+    public function test_event_page_separates_finished_and_combo_clips_from_that_event(): void
     {
         Http::fake();
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create();
-        Clip::factory()->for($event)->create(['type' => ClipType::Goal, 'status' => ClipStatus::Approved, 'player_name' => 'Approved Player']);
-        Clip::factory()->for($event)->create(['type' => ClipType::Goal, 'status' => ClipStatus::Pending, 'player_name' => 'Pending Player']);
+        $approvedClip = Clip::factory()->for($event)->create(['type' => ClipType::Goal, 'status' => ClipStatus::Approved, 'player_name' => 'Approved Player']);
+        $pendingClip = Clip::factory()->for($event)->create(['type' => ClipType::Goal, 'status' => ClipStatus::Pending, 'player_name' => 'Pending Player']);
         Clip::factory()->for(Event::factory())->create(['type' => ClipType::Goal, 'status' => ClipStatus::Approved, 'player_name' => 'Other Player']);
 
-        $this->actingAs($operator)->get(route('operator.events.show', $event))
+        $response = $this->actingAs($operator)->get(route('operator.events.show', $event))
             ->assertOk()
-            ->assertSee('Approved Player')
-            ->assertDontSee('Pending Player')
             ->assertDontSee('Other Player');
+
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+        $finishPanel = $xpath->query('//*[@id="event-finish-panel"]')->item(0);
+        $comboPanel = $xpath->query('//*[@id="event-combo-panel"]')->item(0);
+
+        $this->assertNotNull($finishPanel);
+        $this->assertNotNull($comboPanel);
+        $this->assertFalse($finishPanel->hasAttribute('hidden'));
+        $this->assertTrue($comboPanel->hasAttribute('hidden'));
+        $this->assertStringContainsString('Approved Player', $finishPanel->textContent);
+        $this->assertStringNotContainsString('Pending Player', $finishPanel->textContent);
+        $this->assertStringContainsString('Pending Player', $comboPanel->textContent);
+        $this->assertStringNotContainsString('Approved Player', $comboPanel->textContent);
+        $this->assertSame('1', $xpath->query('//*[@data-clip-panel-count="finish"]')->item(0)->textContent);
+        $this->assertSame('1', $xpath->query('//*[@data-clip-panel-count="combo"]')->item(0)->textContent);
+        $this->assertCount(1, $xpath->query('//*[@id="event-finish-panel"]//*[@data-clip-id="'.$approvedClip->id.'"]'));
+        $this->assertSame(ClipType::Goal->value, $xpath->query('//*[@id="event-finish-panel"]//*[@data-open-approved-clip]')->item(0)->getAttribute('data-clip-type'));
+        $this->assertSame(ClipType::Goal->value, $xpath->query('//*[@id="event-finish-panel"]//*[@data-edit-clip]')->item(0)->getAttribute('data-clip-type'));
+        $this->assertSame(route('operator.workspace', ['section' => 'clipers-combo', 'clip' => $pendingClip->id]), $xpath->query('//*[@id="event-combo-panel"]//a')->item(0)->getAttribute('href'));
+    }
+
+    public function test_combo_clip_with_saved_context_can_open_in_the_event_editor(): void
+    {
+        Http::fake();
+        Storage::fake('local');
+        $operator = User::factory()->create(['role' => 'operator']);
+        $event = Event::factory()->create([
+            'stream_url' => 'https://video.example.test/match.m3u8',
+            'fine_cut_before_seconds' => 20,
+            'fine_cut_after_seconds' => 30,
+        ]);
+        $fallbackClip = Clip::factory()->for($event)->create(['status' => ClipStatus::Pending]);
+        $jobId = '1234567890abcdef';
+        DB::table('streamcut_jobs')->insert([
+            'id' => $jobId,
+            'event_id' => $event->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $clips = [];
+        foreach ([
+            ['player' => 'First Player', 'minute' => 34, 'start' => '12:34:00', 'end' => '12:34:10', 'duration' => 10],
+            ['player' => 'Second Player', 'minute' => 35, 'start' => '12:35:00', 'end' => '12:35:15', 'duration' => 15],
+            ['player' => 'Third Player', 'minute' => 36, 'start' => '12:36:00', 'end' => '12:36:20', 'duration' => 20],
+        ] as $index => $moment) {
+            $contextPath = "approved-clips/{$event->id}/combo-{$index}.mp4";
+            Storage::disk('local')->put($contextPath, 'saved context');
+            $clip = Clip::factory()->for($event)->create([
+                'status' => ClipStatus::Pending,
+                'type' => ClipType::Goal,
+                'player_name' => $moment['player'],
+                'minute' => $moment['minute'],
+                'duration_seconds' => $moment['duration'],
+                'context_video_path' => $contextPath,
+                'context_cut_in_seconds' => 20,
+                'context_cut_out_seconds' => 20 + $moment['duration'],
+                'context_after_seconds' => 30,
+            ]);
+            $clips[] = $clip;
+            DB::table('streamcut_highlights')->insert([
+                'event_id' => $event->id,
+                'job_id' => $jobId,
+                'highlight_key' => hash('sha256', $jobId."\0"."test/{$index}"),
+                'external_id' => "test/{$index}",
+                'group_id' => 'test',
+                'variant' => 'main',
+                'seq' => $index + 1,
+                'state' => 'final',
+                'clip_id' => $clip->id,
+                'payload' => json_encode([
+                    'inUtc' => "2026-11-01T{$moment['start']}Z",
+                    'outUtc' => "2026-11-01T{$moment['end']}Z",
+                ], JSON_THROW_ON_ERROR),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $response = $this->actingAs($operator)->get(route('operator.events.show', $event))->assertOk();
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+        $editorLinks = $xpath->query('//*[@id="event-combo-panel"]//a[@data-open-combo-clip]');
+        $fallbackLink = $xpath->query('//*[@id="event-combo-panel"]//a[not(@data-open-combo-clip)]')->item(0);
+
+        $this->assertCount(3, $editorLinks);
+        $this->assertNotNull($fallbackLink);
+        $this->assertSame('4', $xpath->query('//*[@data-clip-panel-count="combo"]')->item(0)->textContent);
+        foreach ($clips as $index => $clip) {
+            $editorLink = $xpath->query('//*[@id="event-combo-panel"]//a[@data-clip-id="'.$clip->id.'"]')->item(0);
+            $marker = $xpath->query('//*[@data-match-marker][@data-clip-id="'.$clip->id.'"]')->item(0);
+
+            $this->assertNotNull($editorLink);
+            $this->assertNotNull($marker);
+            $this->assertSame(route('operator.clips.context', $clip), $editorLink->getAttribute('data-context-url'));
+            $this->assertSame(route('operator.clips.update', $clip), $editorLink->getAttribute('data-update-url'));
+            $this->assertSame('20', $editorLink->getAttribute('data-context-original-in'));
+            $this->assertSame((string) $clip->minute, $marker->getAttribute('data-minute'));
+            $this->assertSame('0', $marker->getAttribute('data-approved'));
+
+            $this->post(route('operator.clips.context', $clip))
+                ->assertOk()
+                ->assertJsonPath('format', 'mp4')
+                ->assertJsonPath('cutIn', 20)
+                ->assertJsonPath('cutOut', 30 + $index * 5);
+            $this->assertSame(ClipStatus::Pending, $clip->fresh()->status);
+        }
+        $this->assertSame(route('operator.workspace', ['section' => 'clipers-combo', 'clip' => $fallbackClip->id]), $fallbackLink->getAttribute('href'));
+        $this->assertFalse($fallbackLink->hasAttribute('data-open-combo-clip'));
+        $this->assertTrue($xpath->query('//*[@data-edit-method]')->item(0)->hasAttribute('disabled'));
+        $this->assertTrue($xpath->query('//*[@data-edit-decision]')->item(0)->hasAttribute('disabled'));
     }
 
     public function test_match_timeline_marks_approved_and_pending_clips_from_this_event(): void
@@ -214,7 +335,7 @@ class OperatorEventsTest extends TestCase
         });
 
         $this->actingAs($operator)->post(route('operator.events.clips.store', $event), [
-            'type' => 'goal',
+            'type' => 'goal_replay',
             'team_name' => $event->home_team,
             'minute' => 42,
             'cut_in_seconds' => 2400,
@@ -224,6 +345,7 @@ class OperatorEventsTest extends TestCase
             ->assertSessionHas('status', 'Klip je sačuvan i odobren.');
 
         $clip = $event->clips()->sole();
+        $this->assertSame(ClipType::GoalReplay, $clip->type);
         $this->assertSame(ClipStatus::Approved, $clip->status);
         $this->assertSame(21, $clip->duration_seconds);
         $this->assertSame($event->stream_url, $clip->source_video_url);
@@ -233,9 +355,38 @@ class OperatorEventsTest extends TestCase
 
         $this->actingAs($operator)->get(route('operator.events.show', $event))
             ->assertOk()
+            ->assertSee('Goal (replay)')
+            ->assertSee('Long Goal')
             ->assertViewHas('pendingCount', 0)
             ->assertSee('data-open-approved-clip data-clip-id="'.$clip->id.'"', false)
             ->assertSee('data-match-marker data-clip-id="'.$clip->id.'"', false);
+    }
+
+    public function test_precise_cut_from_mimir_hls_queues_the_approved_clip_for_sending(): void
+    {
+        Queue::fake();
+        $playlistUrl = 'https://cliperquick.com/live-preview/mimir-test/index.m3u8';
+        MimirStream::query()->create(['mimir_id' => 'recording-test-hls', 'playlist_url' => $playlistUrl]);
+        $event = Event::factory()->create(['stream_url' => $playlistUrl]);
+        $operator = User::factory()->create(['role' => 'operator']);
+        $this->mock(ClipArchiveService::class, function (MockInterface $mock) use ($event): void {
+            $mock->shouldReceive('archive')->once()->andReturn("approved-clips/{$event->id}/test.mp4");
+        });
+
+        $this->actingAs($operator)->post(route('operator.events.clips.store', $event), [
+            'type' => 'goal',
+            'team_name' => $event->home_team,
+            'cut_in_seconds' => 2,
+            'cut_out_seconds' => 12,
+            'occurred_at' => '2026-11-05T07:07:45.000Z',
+        ])->assertRedirect(route('operator.events.show', $event));
+
+        $clip = $event->clips()->sole();
+        $this->assertSame(ClipStatus::Approved, $clip->status);
+        Queue::assertPushed(SendMimirApprovedClip::class, fn (SendMimirApprovedClip $job) => $job->clipId === $clip->id
+            && $job->payload['id'] === 'recording-test-hls'
+            && $job->payload['start'] === 2000
+            && $job->payload['end'] === 12000);
     }
 
     public function test_manual_cut_is_not_approved_when_video_cannot_be_archived(): void
@@ -255,6 +406,39 @@ class OperatorEventsTest extends TestCase
         ])->assertSessionHasErrors(['cut_in_seconds']);
 
         $this->assertSame(0, $event->clips()->count());
+    }
+
+    public function test_precise_live_cut_keeps_frame_boundaries_from_form_values(): void
+    {
+        Queue::fake();
+        $operator = User::factory()->create(['role' => 'operator']);
+        $event = Event::factory()->create(['stream_url' => 'https://video.example.test/live.m3u8']);
+        $endEpochMilliseconds = strtotime('2026-11-01T12:42:00Z') * 1000 + 180;
+        $data = [
+            'type' => 'goal',
+            'team_name' => $event->home_team,
+            'cut_in_seconds' => '100',
+            'cut_out_seconds' => '105',
+            'cut_in_milliseconds' => '100180',
+            'cut_out_milliseconds' => '104160',
+            'cut_end_epoch_milliseconds' => (string) $endEpochMilliseconds,
+            'occurred_at' => '2026-11-01T12:42:00.180Z',
+        ];
+
+        $this->actingAs($operator)->postJson(route('operator.events.clips.store', $event), $data)
+            ->assertStatus(202);
+
+        $clip = $event->clips()->sole();
+        $this->assertSame(100180, $clip->cut_in_milliseconds);
+        $this->assertSame(104160, $clip->cut_out_milliseconds);
+        $this->assertSame($endEpochMilliseconds, $clip->cut_end_epoch_milliseconds);
+        $this->assertSame(4, $clip->duration_seconds);
+
+        $this->postJson(route('operator.events.clips.store', $event), [
+            ...$data,
+            'cut_out_milliseconds' => '105140',
+        ])->assertUnprocessable()->assertJsonValidationErrors('cut_out_milliseconds');
+        $this->assertSame(1, $event->clips()->count());
     }
 
     public function test_operator_can_stream_an_archived_clip_but_guest_cannot(): void
@@ -317,28 +501,35 @@ class OperatorEventsTest extends TestCase
         $this->assertSame(0, $event->clips()->count());
     }
 
-    public function test_event_poster_shows_club_logos_resolved_from_sports_data_api(): void
+    public function test_event_detail_shows_both_club_logos_resolved_from_sports_data_api(): void
     {
         config(['services.sportsdata.key' => 'test-key', 'services.sportsdata.account' => 'test-account']);
+        Http::preventStrayRequests();
 
         Http::fake([
-            '*/search*' => Http::response(['data' => [
-                ['type' => 'club', 'id' => 34, 'display_name' => 'Manchester City'],
-            ]]),
+            '*/search*' => fn (Request $request): PromiseInterface => Http::response(['data' => match ($request['q']) {
+                'Manchester City' => [['type' => 'club', 'id' => 34, 'display_name' => 'Manchester City']],
+                'Manchester United' => [['type' => 'club', 'id' => 35, 'display_name' => 'Manchester United']],
+                default => [],
+            }]),
             '*/clubs/34' => Http::response(['data' => [
                 'id' => 34,
                 'name' => 'Manchester City',
-                'stadium_name' => 'Etihad Stadium',
                 'logo_url' => 'https://media.api-sports.io/football/teams/50.png',
+            ]]),
+            '*/clubs/35' => Http::response(['data' => [
+                'id' => 35,
+                'name' => 'Manchester United',
+                'logo_url' => 'https://media.api-sports.io/football/teams/33.png',
             ]]),
         ]);
 
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['home_team' => 'Manchester City', 'away_team' => 'Manchester United']);
 
-        $this->actingAs($operator)->get("/operator/events/{$event->id}")
+        $this->actingAs($operator)->get(route('operator.events.show', $event))
             ->assertOk()
-            ->assertSee('https://media.api-sports.io/football/teams/50.png', false)
-            ->assertSee('Etihad Stadium');
+            ->assertSee('src="https://media.api-sports.io/football/teams/50.png"', false)
+            ->assertSee('src="https://media.api-sports.io/football/teams/33.png"', false);
     }
 }

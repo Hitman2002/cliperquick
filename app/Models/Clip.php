@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\ClipStatus;
 use App\ClipType;
+use App\Services\ClipTimelineChanged;
 use Database\Factories\ClipFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -27,6 +28,7 @@ use Illuminate\Support\Str;
     'rating',
     'tags',
     'duration_seconds',
+    'pivot_milliseconds',
     'video_path',
     'processing_error',
     'source_video_url',
@@ -36,12 +38,26 @@ use Illuminate\Support\Str;
     'context_after_seconds',
     'cut_in_seconds',
     'cut_out_seconds',
+    'cut_in_milliseconds',
+    'cut_out_milliseconds',
+    'cut_end_epoch_milliseconds',
     'occurred_at',
 ])]
 class Clip extends Model
 {
     /** @use HasFactory<ClipFactory> */
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::saved(function (Clip $clip): void {
+            event(new ClipTimelineChanged($clip->event_id));
+        });
+
+        static::deleted(function (Clip $clip): void {
+            event(new ClipTimelineChanged($clip->event_id));
+        });
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -54,6 +70,7 @@ class Clip extends Model
             'type' => ClipType::class,
             'status' => ClipStatus::class,
             'is_replay' => 'boolean',
+            'pivot_milliseconds' => 'integer',
             'tags' => 'array',
             'occurred_at' => 'datetime',
         ];
@@ -70,6 +87,44 @@ class Clip extends Model
     public function streamcutHighlight(): HasOne
     {
         return $this->hasOne(StreamcutHighlight::class);
+    }
+
+    /** @return array<int, string> */
+    public function reviewTeamNames(): array
+    {
+        return array_values(array_unique(array_filter([
+            $this->event->home_team,
+            $this->event->away_team,
+            $this->team_name,
+        ], fn (?string $name): bool => filled($name))));
+    }
+
+    public function teamSide(string $team): ?string
+    {
+        if ($team === $this->event->home_team) {
+            return 'home';
+        }
+
+        if ($team === $this->event->away_team) {
+            return 'away';
+        }
+
+        if ($team === $this->team_name) {
+            $highlight = $this->streamcutHighlight;
+            $side = data_get($highlight?->payload, 'moments.0.team.side');
+            if ($side === null && $highlight?->variant === 'replay') {
+                $main = StreamcutHighlight::query()
+                    ->where('job_id', $highlight->job_id)
+                    ->where('group_id', $highlight->group_id)
+                    ->where('variant', 'main')
+                    ->first();
+                $side = data_get($main?->payload, 'moments.0.team.side');
+            }
+
+            return in_array($side, ['home', 'away'], true) ? $side : null;
+        }
+
+        return null;
     }
 
     #[Scope]
@@ -199,7 +254,9 @@ class Clip extends Model
 
     public function typeLabel(): string
     {
-        return $this->is_replay ? "{$this->type->label()} (ponovljeno)" : $this->type->label();
+        return $this->is_replay && ! str_contains(strtolower($this->type->label()), 'replay')
+            ? "{$this->type->label()} (replay)"
+            : $this->type->label();
     }
 
     public function scoreSnapshotLabel(): ?string
@@ -219,6 +276,10 @@ class Clip extends Model
     public function posterPath(): ?string
     {
         if ($this->video_path) {
+            if (str_starts_with($this->video_path, 'final_highlights/')) {
+                return "approved-clips/{$this->event_id}/clip-{$this->id}/".basename($this->video_path, '.mp4').'.jpg';
+            }
+
             return self::posterPathForVideo($this->video_path);
         }
 
@@ -258,15 +319,23 @@ class Clip extends Model
     {
         return match ($this->type) {
             ClipType::Kickoff => 'bg-slate-100 text-slate-600',
-            ClipType::Goal => 'bg-emerald-100 text-emerald-700',
+            ClipType::Goal, ClipType::ScoreChange => 'bg-emerald-100 text-emerald-700',
+            ClipType::Penalty, ClipType::PenaltyAwarded, ClipType::PenaltyKick, ClipType::PenaltyMissed, ClipType::PenaltyShootout => 'bg-amber-100 text-amber-700',
+            ClipType::Foul => 'bg-rose-100 text-rose-700',
             ClipType::BigChance => 'bg-amber-100 text-amber-700',
             ClipType::Chance => 'bg-sky-100 text-sky-700',
-            ClipType::Card => 'bg-rose-100 text-rose-700',
-            ClipType::Save => 'bg-indigo-100 text-indigo-700',
+            ClipType::Card, ClipType::RedCard, ClipType::YellowRedCard, ClipType::YellowCard => 'bg-rose-100 text-rose-700',
+            ClipType::Save, ClipType::ShotSaved => 'bg-indigo-100 text-indigo-700',
             ClipType::DisallowedGoal => 'bg-orange-100 text-orange-700',
-            ClipType::ShotOffTarget, ClipType::ShotBlocked => 'bg-sky-100 text-sky-700',
-            ClipType::Var => 'bg-violet-100 text-violet-700',
-            ClipType::RedCard => 'bg-rose-100 text-rose-700',
+            ClipType::ShotOffTarget, ClipType::ShotOnTarget, ClipType::ShotBlocked => 'bg-sky-100 text-sky-700',
+            ClipType::Var, ClipType::VideoAssistantReferee, ClipType::VideoAssistantRefereeOver, ClipType::PossibleDecisionToVar, ClipType::DecisionToVar, ClipType::DecisionToVarOver, ClipType::CanceledDecisionToVar => 'bg-violet-100 text-violet-700',
+            ClipType::Point => 'bg-emerald-100 text-emerald-700',
+            ClipType::ThreePointer => 'bg-amber-100 text-amber-700',
+            ClipType::FreeThrow => 'bg-sky-100 text-sky-700',
+            ClipType::Assist => 'bg-indigo-100 text-indigo-700',
+            ClipType::Rebound => 'bg-orange-100 text-orange-700',
+            ClipType::Block => 'bg-violet-100 text-violet-700',
+            default => 'bg-slate-100 text-slate-600',
         };
     }
 }

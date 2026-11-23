@@ -12,26 +12,37 @@ use App\Models\Event;
 use App\Models\MimirStream;
 use App\Models\Stream;
 use App\Services\ClipArchiveService;
+use App\Services\FinalHighlightStorage;
+use App\Services\FinishClipReplacement;
 use App\Services\MimirApprovalLogger;
 use App\Services\SportsDataClient;
+use App\Sport;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class OperatorEventController extends Controller
 {
     public function store(Request $request, SportsDataClient $sportsData): RedirectResponse
     {
+        $isBasketball = $request->input('sport', Sport::Football->value) === Sport::Basketball->value;
         $data = $request->validate([
+            'sport' => ['sometimes', Rule::enum(Sport::class)],
+            'competition_name' => ['required_if:sport,basketball', 'nullable', 'string', 'max:255'],
+            'home_team_name' => ['required_if:sport,basketball', 'nullable', 'string', 'max:255'],
+            'away_team_name' => ['required_if:sport,basketball', 'nullable', 'string', 'max:255'],
             'event_date' => ['required', 'date_format:Y-m-d'],
             'event_time' => ['required', 'date_format:H:i'],
-            'competition_api_id' => ['required', 'integer', 'min:1'],
-            'home_club_api_id' => ['required', 'integer', 'min:1', 'different:away_club_api_id'],
-            'away_club_api_id' => ['required', 'integer', 'min:1'],
+            'competition_api_id' => [Rule::excludeIf($isBasketball), 'required', 'integer', 'min:1'],
+            'home_club_api_id' => [Rule::excludeIf($isBasketball), 'required', 'integer', 'min:1', 'different:away_club_api_id'],
+            'away_club_api_id' => [Rule::excludeIf($isBasketball), 'required', 'integer', 'min:1'],
             'stream_id' => ['required_without_all:streamcut_stream_id,first_half_mp4_url,second_half_mp4_url,mimir_id', 'nullable', 'integer', Rule::exists('streams', 'id')
                 ->where('user_id', $request->user()->id)
                 ->where('protocol', 'hls')],
@@ -45,17 +56,26 @@ class OperatorEventController extends Controller
             'second_half_mp4_url' => ['nullable', 'url', 'max:2048', 'regex:/^https?:\/\/[^?#]+\.mp4(?:[?#].*)?$/i'],
         ]);
 
-        $competition = $this->sportsName($sportsData->competition($data['competition_api_id']));
-        $homeTeam = $this->sportsName($sportsData->club($data['home_club_api_id']));
-        $awayTeam = $this->sportsName($sportsData->club($data['away_club_api_id']));
+        if ($isBasketball) {
+            $competition = trim($data['competition_name']);
+            $homeTeam = trim($data['home_team_name']);
+            $awayTeam = trim($data['away_team_name']);
+            if (strcasecmp($homeTeam, $awayTeam) === 0) {
+                throw ValidationException::withMessages(['away_team_name' => 'Domaćin i gost moraju biti različiti timovi.']);
+            }
+        } else {
+            $competition = $this->sportsName($sportsData->competition($data['competition_api_id']));
+            $homeTeam = $this->sportsName($sportsData->club($data['home_club_api_id']), true);
+            $awayTeam = $this->sportsName($sportsData->club($data['away_club_api_id']), true);
 
-        $errors = array_filter([
-            'competition_api_id' => $competition ? null : 'Izabrana liga trenutno nije dostupna preko API-ja.',
-            'home_club_api_id' => $homeTeam ? null : 'Izabrani domaći tim trenutno nije dostupan preko API-ja.',
-            'away_club_api_id' => $awayTeam ? null : 'Izabrani gostujući tim trenutno nije dostupan preko API-ja.',
-        ]);
-        if ($errors !== []) {
-            throw ValidationException::withMessages($errors);
+            $errors = array_filter([
+                'competition_api_id' => $competition ? null : 'Izabrana liga trenutno nije dostupna preko API-ja.',
+                'home_club_api_id' => $homeTeam ? null : 'Izabrani domaći tim trenutno nije dostupan preko API-ja.',
+                'away_club_api_id' => $awayTeam ? null : 'Izabrani gostujući tim trenutno nije dostupan preko API-ja.',
+            ]);
+            if ($errors !== []) {
+                throw ValidationException::withMessages($errors);
+            }
         }
 
         $usingMimir = filled($data['mimir_id'] ?? null);
@@ -72,12 +92,13 @@ class OperatorEventController extends Controller
         $kickoff = CarbonImmutable::createFromFormat('!Y-m-d H:i', $data['event_date'].' '.$data['event_time'], 'UTC');
 
         $event = Event::query()->create([
+            'sport' => $data['sport'] ?? Sport::Football,
             'competition' => $competition,
-            'competition_api_id' => $data['competition_api_id'],
+            'competition_api_id' => $data['competition_api_id'] ?? null,
             'home_team' => $homeTeam,
-            'home_club_api_id' => $data['home_club_api_id'],
+            'home_club_api_id' => $data['home_club_api_id'] ?? null,
             'away_team' => $awayTeam,
-            'away_club_api_id' => $data['away_club_api_id'],
+            'away_club_api_id' => $data['away_club_api_id'] ?? null,
             'kickoff_at' => $kickoff,
             'status' => $kickoff->isPast() ? EventStatus::Live : EventStatus::Scheduled,
             'stream_id' => $stream?->id,
@@ -97,15 +118,17 @@ class OperatorEventController extends Controller
 
     public function update(Request $request, Event $event, SportsDataClient $sportsData): RedirectResponse
     {
+        $isBasketball = $event->sport === Sport::Basketball;
         $data = $request->validate([
+            'sport' => ['sometimes', Rule::enum(Sport::class), Rule::in([$event->sport->value])],
             'event_date' => ['required', 'date_format:Y-m-d'],
             'event_time' => ['required', 'date_format:H:i'],
             'competition_name' => ['required', 'string', 'max:255'],
             'home_team_name' => ['required', 'string', 'max:255'],
             'away_team_name' => ['required', 'string', 'max:255'],
-            'competition_api_id' => ['nullable', 'integer', 'min:1'],
-            'home_club_api_id' => ['nullable', 'integer', 'min:1'],
-            'away_club_api_id' => ['nullable', 'integer', 'min:1'],
+            'competition_api_id' => [Rule::excludeIf($isBasketball), 'nullable', 'integer', 'min:1'],
+            'home_club_api_id' => [Rule::excludeIf($isBasketball), 'nullable', 'integer', 'min:1'],
+            'away_club_api_id' => [Rule::excludeIf($isBasketball), 'nullable', 'integer', 'min:1'],
             'stream_id' => ['nullable', 'integer', Rule::exists('streams', 'id')
                 ->where('user_id', $request->user()->id)
                 ->where('protocol', 'hls')],
@@ -128,10 +151,17 @@ class OperatorEventController extends Controller
         $errors = [];
 
         foreach ($fields as $attribute => $field) {
+            if ($isBasketball) {
+                $updates[$attribute] = trim($data[$field['name']]);
+                $updates[$field['id']] = null;
+
+                continue;
+            }
+
             $newId = $data[$field['id']] ?? null;
             $currentId = $event->{$field['id']};
             if ($newId && (int) $newId !== (int) $currentId) {
-                $name = $this->sportsName($sportsData->{$field['lookup']}((int) $newId));
+                $name = $this->sportsName($sportsData->{$field['lookup']}((int) $newId), $field['lookup'] === 'club');
                 if (! $name) {
                     $errors[$field['id']] = $field['error'];
 
@@ -153,7 +183,7 @@ class OperatorEventController extends Controller
         $homeName = $updates['home_team'] ?? $event->home_team;
         $awayName = $updates['away_team'] ?? $event->away_team;
         if (($homeId && $awayId && (int) $homeId === (int) $awayId) || strcasecmp($homeName, $awayName) === 0) {
-            throw ValidationException::withMessages(['away_club_api_id' => 'Domaćin i gost moraju biti različiti timovi.']);
+            throw ValidationException::withMessages([($isBasketball ? 'away_team_name' : 'away_club_api_id') => 'Domaćin i gost moraju biti različiti timovi.']);
         }
 
         $kickoff = CarbonImmutable::createFromFormat('!Y-m-d H:i', $data['event_date'].' '.$data['event_time'], 'UTC');
@@ -202,9 +232,9 @@ class OperatorEventController extends Controller
             ->with('status', 'Event je izmenjen.');
     }
 
-    private function sportsName(?array $record): ?string
+    private function sportsName(?array $record, bool $isClub = false): ?string
     {
-        $name = $record['display_name'] ?? $record['name'] ?? null;
+        $name = $isClub ? ($record['name'] ?? null) : ($record['display_name'] ?? $record['name'] ?? null);
 
         return is_string($name) && filled(trim($name)) ? trim($name) : null;
     }
@@ -214,6 +244,7 @@ class OperatorEventController extends Controller
         $event->load(['stream', 'streamcutStream']);
         $sections = OperatorWorkspaceController::sections();
         $approvedClips = $event->clips()
+            ->with(['event', 'streamcutHighlight'])
             ->where('status', ClipStatus::Approved)
             ->mainReplayOrManual()
             ->latest('occurred_at')
@@ -222,7 +253,7 @@ class OperatorEventController extends Controller
         $timelineClips = $event->clips()
             ->whereIn('status', [ClipStatus::Pending, ClipStatus::Approved])
             ->mainReplayOrManual()
-            ->with('streamcutHighlight')
+            ->with(['event', 'streamcutHighlight'])
             ->orderBy('occurred_at')
             ->get();
 
@@ -231,7 +262,7 @@ class OperatorEventController extends Controller
             'approvedClips' => $approvedClips,
             'pendingCount' => $pendingCount,
             'timelineClips' => $timelineClips,
-            'clipTypes' => ClipType::cases(),
+            'clipTypes' => ClipType::operatorTypes($event->sport),
             'eventStreams' => Stream::query()->where('user_id', auth()->id())->orderBy('name')->get(['id', 'name', 'protocol', 'url']),
             'receivedMp4s' => MimirStream::query()->whereNotNull('url')->where('url', 'like', '%.mp4%')->latest('id')->limit(30)->get(['mimir_id', 'url']),
             'receivedHls' => MimirStream::query()->whereNotNull('playlist_url')->latest('id')->limit(30)->get(['mimir_id', 'playlist_url']),
@@ -241,11 +272,27 @@ class OperatorEventController extends Controller
         ]);
     }
 
+    public function recording(Event $event): BinaryFileResponse
+    {
+        $path = Storage::disk('local')->path($event->recordingPath());
+        abort_unless(is_file($path), 404);
+        clearstatcache(true, $path);
+
+        return response()->file($path, [
+            'Content-Type' => 'video/mp4',
+            'Cache-Control' => 'private, max-age=3600',
+        ]);
+    }
+
     public function players(Request $request, Event $event, SportsDataClient $sportsData): JsonResponse
     {
         $team = $request->validate([
             'team' => ['required', Rule::in([$event->home_team, $event->away_team])],
         ])['team'];
+
+        if ($event->sport === Sport::Basketball) {
+            return response()->json(['players' => []]);
+        }
 
         $clubId = $team === $event->home_team
             ? ($event->home_club_api_id ?? $event->homeClub()['id'] ?? null)
@@ -259,32 +306,61 @@ class OperatorEventController extends Controller
         return response()->json(['players' => $players]);
     }
 
-    public function storeClip(Request $request, Event $event, ClipArchiveService $archive, MimirApprovalLogger $mimirLogger): RedirectResponse|JsonResponse
+    public function storeClip(Request $request, Event $event, ClipArchiveService $archive, MimirApprovalLogger $mimirLogger, FinalHighlightStorage $finalHighlights, FinishClipReplacement $replacement): RedirectResponse|JsonResponse
     {
         if (blank($event->stream_url) && blank($event->first_half_mp4_url) && blank($event->second_half_mp4_url)) {
             throw ValidationException::withMessages(['stream_url' => 'Povežite video izvor pre ručnog označavanja klipa.']);
         }
 
         $data = $request->validate([
-            'type' => ['required', Rule::enum(ClipType::class)],
+            'type' => ['required', Rule::enum(ClipType::class)->only(ClipType::operatorTypes($event->sport))],
             'team_name' => ['required', Rule::in([$event->home_team, $event->away_team])],
             'player_name' => ['nullable', 'string', 'max:255'],
             'rating' => ['sometimes', 'required', 'integer', 'between:1,10'],
             'minute' => ['nullable', 'integer', 'between:0,130'],
             'cut_in_seconds' => ['required', 'integer', 'min:0'],
             'cut_out_seconds' => ['required', 'integer', 'gt:cut_in_seconds'],
+            'cut_in_milliseconds' => ['nullable', 'integer', 'min:0'],
+            'cut_out_milliseconds' => ['nullable', 'integer', 'min:1'],
+            'cut_end_epoch_milliseconds' => ['nullable', 'integer', 'min:1'],
+            'pivot_milliseconds' => ['nullable', 'integer', 'min:0', 'max:65535000'],
             'occurred_at' => ['required', 'date'],
             'source_video_url' => ['nullable', 'string', Rule::in(array_filter([$event->stream_url, $event->first_half_mp4_url, $event->second_half_mp4_url]))],
+            'replace_clip_id' => ['nullable', 'integer', Rule::exists('clips', 'id')->where(fn ($query) => $query
+                ->where('event_id', $event->id)->where('status', ClipStatus::Approved->value))],
         ]);
 
+        $replaceClipId = isset($data['replace_clip_id']) ? (int) $data['replace_clip_id'] : null;
+        unset($data['replace_clip_id']);
         $data['source_video_url'] ??= $event->stream_url;
 
         $duration = $data['cut_out_seconds'] - $data['cut_in_seconds'];
+        $hasPreciseCut = isset($data['cut_in_milliseconds'], $data['cut_out_milliseconds'], $data['cut_end_epoch_milliseconds']);
+        $hasAnyPreciseValue = isset($data['cut_in_milliseconds']) || isset($data['cut_out_milliseconds']) || isset($data['cut_end_epoch_milliseconds']);
+        if ($hasAnyPreciseValue && ! $hasPreciseCut) {
+            throw ValidationException::withMessages(['cut_in_milliseconds' => 'Nedostaju precizna vremena reza.']);
+        }
+        if ($hasPreciseCut) {
+            $durationMilliseconds = $data['cut_out_milliseconds'] - $data['cut_in_milliseconds'];
+            if ($durationMilliseconds <= 0 || $durationMilliseconds > 65535000
+                || (int) floor($data['cut_in_milliseconds'] / 1000) !== (int) $data['cut_in_seconds']
+                || (int) ceil($data['cut_out_milliseconds'] / 1000) !== (int) $data['cut_out_seconds']
+                || abs(CarbonImmutable::parse($data['occurred_at'])->getTimestampMs() - $data['cut_end_epoch_milliseconds']) > 1) {
+                throw ValidationException::withMessages(['cut_out_milliseconds' => 'Precizna vremena reza nisu usklađena.']);
+            }
+            $duration = (int) ceil($durationMilliseconds / 1000);
+        }
         if ($duration > 65535) {
             throw ValidationException::withMessages(['cut_out_seconds' => 'Izabrani klip je predugačak.']);
         }
+        if (isset($data['pivot_milliseconds']) && $data['pivot_milliseconds'] > ($hasPreciseCut ? $durationMilliseconds : $duration * 1000)) {
+            throw ValidationException::withMessages(['pivot_milliseconds' => 'Pivot mora biti unutar izabranog klipa.']);
+        }
 
         $isMp4 = in_array($data['source_video_url'], array_filter([$event->first_half_mp4_url, $event->second_half_mp4_url]), true);
+        if ($isMp4 && $hasPreciseCut) {
+            throw ValidationException::withMessages(['cut_in_milliseconds' => 'Precizna vremena su dostupna samo za prenos uživo.']);
+        }
         if (! $isMp4 && $data['source_video_url'] !== $event->stream_url) {
             throw ValidationException::withMessages(['source_video_url' => 'Izaberite video izvor ovog eventa.']);
         }
@@ -296,7 +372,7 @@ class OperatorEventController extends Controller
                 'duration_seconds' => $duration,
             ]);
             try {
-                ArchiveManualClip::dispatch($clip->id);
+                ArchiveManualClip::dispatch($clip->id, $replaceClipId);
             } catch (\Throwable $exception) {
                 $clip->delete();
                 throw $exception;
@@ -308,40 +384,69 @@ class OperatorEventController extends Controller
             ], 202);
         }
 
+        $clip = $event->clips()->create([
+            ...$data,
+            'status' => ClipStatus::Processing,
+            'rating' => $data['rating'] ?? 1,
+            'duration_seconds' => $duration,
+        ]);
+        $localPath = null;
         $videoPath = null;
         try {
             if ($isMp4) {
-                $videoPath = $archive->archiveRemoteMp4($event, $data['source_video_url'], $data['cut_in_seconds'], $data['cut_out_seconds']);
+                $localPath = $archive->archiveRemoteMp4($event, $data['source_video_url'], $data['cut_in_seconds'], $data['cut_out_seconds']);
             } else {
-                $videoPath = $archive->archive($event, CarbonImmutable::parse($data['occurred_at']), $duration);
+                $localPath = $archive->archive(
+                    $event,
+                    $hasPreciseCut
+                        ? CarbonImmutable::createFromTimestamp($data['cut_end_epoch_milliseconds'] / 1000, 'UTC')
+                        : CarbonImmutable::parse($data['occurred_at']),
+                    $hasPreciseCut ? $durationMilliseconds / 1000 : $duration,
+                );
+            }
+            $videoPath = $finalHighlights->publish($clip, $localPath);
+            if ($replaceClipId !== null) {
+                $replacement->complete($clip, $replaceClipId, $videoPath);
+            } else {
+                $clip->update(['status' => ClipStatus::Approved, 'video_path' => $videoPath]);
             }
         } catch (ClipArchiveException $exception) {
-            throw ValidationException::withMessages(['cut_in_seconds' => $exception->getMessage()]);
-        }
-
-        $clip = null;
-        try {
-            $clip = $event->clips()->create([
-                ...$data,
-                'status' => ClipStatus::Approved,
-                'rating' => $data['rating'] ?? 1,
-                'duration_seconds' => $duration,
-                'video_path' => $videoPath,
-                'source_video_url' => $data['source_video_url'],
-            ]);
-            if ($isMp4) {
-                $mimirLogger->record($clip);
-            }
-        } catch (\Throwable $exception) {
-            $clip?->delete();
+            $clip->delete();
             if ($videoPath) {
                 $archive->deleteArchivedMedia($videoPath);
+            }
+            if ($localPath && $localPath !== $videoPath) {
+                $archive->deleteArchivedMedia($localPath);
+            }
+            throw ValidationException::withMessages(['cut_in_seconds' => $exception->getMessage()]);
+        } catch (\Throwable $exception) {
+            $clip->delete();
+            if ($videoPath) {
+                $archive->deleteArchivedMedia($videoPath);
+            }
+            if ($localPath && $localPath !== $videoPath) {
+                $archive->deleteArchivedMedia($localPath);
             }
             throw $exception;
         }
 
+        if ($videoPath !== $localPath) {
+            try {
+                $archive->deleteArchivedMedia($localPath);
+            } catch (\Throwable $exception) {
+                Log::warning('Privremeni medij odobrenog klipa nije obrisan.', ['clip_id' => $clip->id, 'exception' => $exception]);
+            }
+        }
+        try {
+            if ($mimirLogger->recordingIdFor($clip) !== null) {
+                $mimirLogger->record($clip);
+            }
+        } catch (\Throwable $exception) {
+            Log::warning('Odobreni klip nije poslat u Mimir.', ['clip_id' => $clip->id, 'exception' => $exception]);
+        }
+
         return redirect()->route('operator.events.show', $event)
-            ->with('status', 'Klip je sačuvan i odobren.');
+            ->with('status', $replaceClipId !== null ? 'Klip je dorađen i zamenjen.' : 'Klip je sačuvan i odobren.');
     }
 
     public function clipStatus(Event $event, Clip $clip): JsonResponse

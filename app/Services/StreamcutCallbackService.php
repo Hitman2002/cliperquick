@@ -212,7 +212,7 @@ class StreamcutCallbackService
                     ->delay(now()->addSeconds(15));
             }
             if ($row?->clip_id && $state !== 'provisional') {
-                Clip::whereKey($row->clip_id)->update(['status' => ClipStatus::Declined->value]);
+                Clip::find($row->clip_id)?->update(['status' => ClipStatus::Declined]);
             }
 
             return true;
@@ -272,7 +272,7 @@ class StreamcutCallbackService
                 'seq' => $seq, 'state' => 'removed', 'archive_error' => null, 'updated_at' => now(),
             ]);
             if ($row->clip_id) {
-                Clip::whereKey($row->clip_id)->update(['status' => ClipStatus::Declined->value]);
+                Clip::find($row->clip_id)?->update(['status' => ClipStatus::Declined]);
             }
         } else {
             DB::table('streamcut_highlights')->insert([

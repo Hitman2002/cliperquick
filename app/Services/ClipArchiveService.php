@@ -15,7 +15,9 @@ use Symfony\Component\Process\Process;
 
 class ClipArchiveService
 {
-    public function archiveRemoteMp4(Event $event, string $url, int $start, int $end): string
+    public function __construct(private readonly FinalHighlightStorage $finalHighlights) {}
+
+    public function archiveRemoteMp4(Event $event, string $url, float $start, float $end): string
     {
         $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
         $sourcePath = parse_url($url, PHP_URL_PATH);
@@ -24,6 +26,7 @@ class ClipArchiveService
             throw new ClipArchiveException('MP4 izvor ili izabrani rez nisu ispravni.');
         }
 
+        $localRecording = $this->localRecording($event, $url);
         $duration = $end - $start;
         $host = Str::limit((string) (parse_url($url, PHP_URL_HOST) ?: 'izvorni server'), 80);
         $work = storage_path('app/clip-exports/'.Str::uuid());
@@ -32,8 +35,8 @@ class ClipArchiveService
         try {
             $output = $work.DIRECTORY_SEPARATOR.'clip.mp4';
             $created = false;
-            foreach ([true, false] as $fastSeek) {
-                $input = $url;
+            foreach ($localRecording ? [true] : [true, false] as $fastSeek) {
+                $input = $localRecording ?? $url;
                 if (! $fastSeek) {
                     $input = $work.DIRECTORY_SEPARATOR.'source.mp4';
                     try {
@@ -49,16 +52,9 @@ class ClipArchiveService
                     }
                 }
                 $arguments = ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-rw_timeout', '15000000'];
-                if ($fastSeek) {
-                    array_push($arguments, '-ss', (string) $start);
-                }
-                array_push($arguments, '-i', $input);
-                if (! $fastSeek) {
-                    array_push($arguments, '-ss', (string) $start);
-                }
-                array_push($arguments, '-t', (string) $duration, '-map', '0:v:0', '-map', '0:a?',
-                    '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '22',
-                    '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', '-y', $output);
+                array_push($arguments, '-ss', number_format($start, 3, '.', ''), '-i', $input);
+                array_push($arguments, '-t', number_format($duration, 3, '.', ''), '-map', '0:v:0', '-map', '0:a?',
+                    '-c', 'copy', '-avoid_negative_ts', 'make_zero', '-movflags', '+faststart', '-y', $output);
                 $process = new Process($arguments, $work);
                 $process->setTimeout(max(120, min(1800, $duration * 4 + $start / 15)));
                 try {
@@ -100,14 +96,17 @@ class ClipArchiveService
         }
     }
 
-    public function archive(Event $event, CarbonImmutable $endsAt, int $duration): string
+    public function archive(Event $event, CarbonImmutable $endsAt, float $duration): string
     {
-        return $this->archiveInterval($event, $endsAt->subSeconds($duration), $endsAt);
+        $alignedEnd = $this->alignPreviewTime($event, (float) $endsAt->format('U.u'));
+        $end = CarbonImmutable::createFromTimestamp($alignedEnd, 'UTC');
+
+        return $this->archiveInterval($event, $end->subSeconds($duration), $end);
     }
 
-    public function archiveInterval(Event $event, CarbonImmutable $startsAt, CarbonImmutable $endsAt, bool $seekOptimized = false): string
+    public function archiveInterval(Event $event, CarbonImmutable $startsAt, CarbonImmutable $endsAt): string
     {
-        $playlist = $this->localPlaylist($event->stream_url);
+        $playlist = $this->localPlaylist($event);
         $segments = $this->segments($playlist);
         $start = (float) $startsAt->format('U.u');
         $end = (float) $endsAt->format('U.u');
@@ -121,28 +120,29 @@ class ClipArchiveService
         File::ensureDirectoryExists($work);
 
         try {
-            $concat = [];
+            $lines = ['#EXTM3U', '#EXT-X-VERSION:3', '#EXT-X-PLAYLIST-TYPE:VOD',
+                '#EXT-X-TARGETDURATION:'.(int) ceil(max(array_map(fn (array $segment): float => $segment['end'] - $segment['start'], $selected))),
+                '#EXT-X-MEDIA-SEQUENCE:0'];
             foreach ($selected as $index => $segment) {
                 $source = dirname($playlist).DIRECTORY_SEPARATOR.$segment['file'];
                 $target = sprintf('segment-%05d.ts', $index);
                 if (! File::exists($source) || ! File::copy($source, $work.DIRECTORY_SEPARATOR.$target)) {
                     throw new ClipArchiveException('HLS segment je istekao pre čuvanja klipa. Pokušajte ponovo.');
                 }
-                $concat[] = "file '{$target}'";
+                $lines[] = '#EXTINF:'.number_format($segment['end'] - $segment['start'], 3, '.', '').',';
+                $lines[] = $target;
             }
-
-            File::put($work.DIRECTORY_SEPARATOR.'input.txt', implode("\n", $concat)."\n");
+            $lines[] = '#EXT-X-ENDLIST';
+            File::put($work.DIRECTORY_SEPARATOR.'input.m3u8', implode("\n", $lines)."\n");
             $output = $work.DIRECTORY_SEPARATOR.'clip.mp4';
+            $input = $work.DIRECTORY_SEPARATOR.'source.mp4';
+            $this->remuxHls($work.DIRECTORY_SEPARATOR.'input.m3u8', $input, max(120, min(1800, (int) ceil($duration * 4))));
             $arguments = [
-                'ffmpeg', '-hide_banner', '-loglevel', 'error', '-f', 'concat', '-safe', '0',
-                '-i', 'input.txt', '-ss', number_format(max(0, $start - $selected[0]['start']), 3, '.', ''),
+                'ffmpeg', '-hide_banner', '-loglevel', 'error',
+                '-ss', number_format(max(0, $start - $selected[0]['start']), 3, '.', ''), '-i', $input,
                 '-t', number_format($duration, 3, '.', ''), '-map', '0:v:0', '-map', '0:a?',
-                '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '22',
+                '-c:v', 'copy', '-c:a', 'copy', '-avoid_negative_ts', 'make_zero', '-movflags', '+faststart', '-y', $output,
             ];
-            if ($seekOptimized) {
-                array_push($arguments, '-force_key_frames', 'expr:gte(t,n_forced*1)');
-            }
-            array_push($arguments, '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', '-y', $output);
             $process = new Process($arguments, $work);
             $process->setTimeout(max(120, min(1800, $duration * 4)));
             try {
@@ -179,7 +179,7 @@ class ClipArchiveService
     /** @return array{path: string, cut_in: int, cut_out: int} */
     public function archiveHlsInterval(Event $event, CarbonImmutable $startsAt, CarbonImmutable $endsAt): array
     {
-        $playlist = $this->localPlaylist($event->stream_url);
+        $playlist = $this->localPlaylist($event);
         $start = (float) $startsAt->format('U.u');
         $end = (float) $endsAt->format('U.u');
         if ($end <= $start || $end - $start > 65535) {
@@ -224,6 +224,14 @@ class ClipArchiveService
     public function deleteArchivedMedia(?string $path): void
     {
         if (! $path) {
+            return;
+        }
+        if ($this->finalHighlights->isRemotePath($path)) {
+            $this->finalHighlights->delete($path);
+            if (preg_match('~event-(\d+)/clip-(\d+)/final-[0-9a-f]{16}\.mp4$~', $path, $matches)) {
+                Storage::disk('local')->delete("approved-clips/{$matches[1]}/clip-{$matches[2]}/".basename($path, '.mp4').'.jpg');
+            }
+
             return;
         }
         if (preg_match('~^approved-clips/\d+/[0-9a-f-]+/index\.m3u8$~i', $path)) {
@@ -329,35 +337,198 @@ class ClipArchiveService
             throw new ClipArchiveException('Izabrani rez nije dostupan.');
         }
 
-        $outputPath = 'approved-clips/'.$clip->event_id.'/'.Str::uuid().'.mp4';
-        $output = Storage::disk('local')->path($outputPath);
-        File::ensureDirectoryExists(dirname($output));
-        $isHls = str_ends_with($path, '.m3u8');
-        $input = $isHls ? dirname(Storage::disk('local')->path($path)).DIRECTORY_SEPARATOR.'input.txt' : Storage::disk('local')->path($path);
-        $arguments = ['ffmpeg', '-hide_banner', '-loglevel', 'error'];
-        if ($isHls) {
-            array_push($arguments, '-f', 'concat', '-safe', '0');
-        }
-        array_push($arguments, '-i', $input,
-            '-ss', (string) $start, '-t', (string) ($end - $start), '-map', '0:v:0', '-map', '0:a?',
-            '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '22',
-            '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', '-y', $output);
-        $process = new Process($arguments, $isHls ? dirname($input) : null);
-        $process->setTimeout(max(120, min(1800, ($end - $start) * 4)));
+        $work = storage_path('app/clip-exports/'.Str::uuid());
+        File::ensureDirectoryExists($work);
+
         try {
+            $outputPath = 'approved-clips/'.$clip->event_id.'/'.Str::uuid().'.mp4';
+            $output = Storage::disk('local')->path($outputPath);
+            File::ensureDirectoryExists(dirname($output));
+            $isHls = str_ends_with($path, '.m3u8');
+            $input = Storage::disk('local')->path($path);
+            if ($isHls) {
+                $remuxed = $work.DIRECTORY_SEPARATOR.'source.mp4';
+                $this->remuxHls($input, $remuxed, max(120, min(1800, ($end - $start) * 4)));
+                $input = $remuxed;
+            }
+            $arguments = ['ffmpeg', '-hide_banner', '-loglevel', 'error'];
+            array_push($arguments, '-ss', (string) $start, '-i', $input,
+                '-t', (string) ($end - $start), '-map', '0:v:0', '-map', '0:a?',
+                '-c:v', 'copy',
+                '-c:a', 'copy', '-avoid_negative_ts', 'make_zero', '-movflags', '+faststart', '-y', $output);
+            $process = new Process($arguments, $isHls ? dirname($input) : null);
+            $process->setTimeout(max(120, min(1800, ($end - $start) * 4)));
+            try {
+                $process->run();
+            } catch (\Throwable $exception) {
+                Storage::disk('local')->delete($outputPath);
+                throw new ClipArchiveException('FFmpeg nije mogao da obradi izabrani rez.', previous: $exception);
+            }
+            if (! $process->isSuccessful() || ! File::exists($output) || File::size($output) === 0) {
+                Storage::disk('local')->delete($outputPath);
+                throw new ClipArchiveException('Finalni video nije napravljen.');
+            }
+
+            $this->generatePoster($outputPath, ($end - $start) / 2);
+
+            return $outputPath;
+        } finally {
+            File::deleteDirectory($work);
+        }
+    }
+
+    public function trimFinishedClip(Clip $clip, float $start, float $end): string
+    {
+        $path = $clip->video_path;
+        $isRemote = $this->finalHighlights->isRemotePath($path);
+        if (! $path || (! $isRemote && ! preg_match('~^approved-clips/'.$clip->event_id.'/[0-9a-f-]+\.mp4$~i', $path))
+            || (! $isRemote && ! Storage::disk('local')->exists($path))
+            || $start < 0 || $end <= $start || $end > $clip->duration_seconds) {
+            throw new ClipArchiveException('Finalni video ili izabrani rez nisu dostupni.');
+        }
+
+        $work = storage_path('app/clip-exports/'.Str::uuid());
+        File::ensureDirectoryExists($work);
+        $outputPath = 'approved-clips/'.$clip->event_id.'/'.Str::uuid().'.mp4';
+
+        try {
+            $input = $isRemote ? $work.DIRECTORY_SEPARATOR.'source.mp4' : Storage::disk('local')->path($path);
+            if ($isRemote) {
+                $this->finalHighlights->download($path, $input);
+            }
+            $output = Storage::disk('local')->path($outputPath);
+            File::ensureDirectoryExists(dirname($output));
+            $process = new Process([
+                'ffmpeg', '-hide_banner', '-loglevel', 'error', '-ss', number_format($start, 3, '.', ''), '-i', $input,
+                '-t', number_format($end - $start, 3, '.', ''), '-map', '0:v:0', '-map', '0:a?',
+                '-c', 'copy', '-avoid_negative_ts', 'make_zero',
+                '-movflags', '+faststart', '-y', $output,
+            ]);
+            $process->setTimeout(max(120, min(1800, ($end - $start) * 4)));
             $process->run();
+            if (! $process->isSuccessful() || ! File::exists($output) || File::size($output) === 0) {
+                throw new ClipArchiveException('Skraćeni video nije napravljen.');
+            }
+
+            $this->generatePoster($outputPath, ($end - $start) / 2);
+
+            return $outputPath;
         } catch (\Throwable $exception) {
-            Storage::disk('local')->delete($outputPath);
-            throw new ClipArchiveException('FFmpeg nije mogao da obradi izabrani rez.', previous: $exception);
+            $this->deleteArchivedMedia($outputPath);
+            throw $exception;
+        } finally {
+            File::deleteDirectory($work);
         }
-        if (! $process->isSuccessful() || ! File::exists($output) || File::size($output) === 0) {
-            Storage::disk('local')->delete($outputPath);
-            throw new ClipArchiveException('Finalni video nije napravljen.');
+    }
+
+    private function localRecording(Event $event, string $url): ?string
+    {
+        if ($url !== route('operator.events.recording', $event)) {
+            return null;
         }
 
-        $this->generatePoster($outputPath, ($end - $start) / 2);
+        $path = Storage::disk('local')->path($event->recordingPath());
+        if (! is_file($path)) {
+            throw new ClipArchiveException('Sačuvani snimak događaja trenutno nije dostupan.');
+        }
 
-        return $outputPath;
+        return $path;
+    }
+
+    private function remuxHls(string $source, string $output, int $timeout): void
+    {
+        $process = new Process([
+            'ffmpeg', '-hide_banner', '-loglevel', 'error', '-i', $source,
+            '-map', '0:v:0', '-map', '0:a?', '-c', 'copy', '-movflags', '+faststart', '-y', $output,
+        ]);
+        $process->setTimeout($timeout);
+
+        try {
+            $process->mustRun();
+        } catch (\Throwable $exception) {
+            File::delete($output);
+            throw new ClipArchiveException('Izvor nije moguće prepakovati u MP4 bez ponovnog kodiranja.', previous: $exception);
+        }
+    }
+
+    private function alignPreviewTime(Event $event, float $previewTime): float
+    {
+        $originalPlaylist = $this->localPlaylist($event);
+        $previewPath = parse_url($event->stream_url ?? '', PHP_URL_PATH);
+        $previewPlaylist = is_string($previewPath) ? realpath(public_path(ltrim($previewPath, '/'))) : false;
+        if (! $previewPlaylist || $previewPlaylist === $originalPlaylist) {
+            return $previewTime;
+        }
+
+        $previewSegment = null;
+        foreach ($this->segments($previewPlaylist) as $segment) {
+            if ($segment['start'] <= $previewTime && $segment['end'] >= $previewTime) {
+                $previewSegment = $segment;
+                break;
+            }
+        }
+        if ($previewSegment === null) {
+            throw new ClipArchiveException('Izabrani kadar više nije u proxy DVR prozoru.');
+        }
+
+        $previewPackets = $this->segmentTiming(dirname($previewPlaylist).'/'.$previewSegment['file']);
+        foreach ($this->segments($originalPlaylist) as $segment) {
+            if (abs($segment['start'] - $previewSegment['start']) > 6) {
+                continue;
+            }
+            $originalPackets = $this->segmentTiming(dirname($originalPlaylist).'/'.$segment['file']);
+            $offsets = [];
+            foreach ($originalPackets['audio'] as $hash => $originalPts) {
+                if (! isset($previewPackets['audio'][$hash])) {
+                    continue;
+                }
+
+                $originalTime = $segment['start'] + $originalPts - $originalPackets['video_start'];
+                $proxyTime = $previewSegment['start'] + $previewPackets['audio'][$hash] - $previewPackets['video_start'];
+                $offsets[] = $originalTime - $proxyTime;
+            }
+            if (count($offsets) >= 3 && max($offsets) - min($offsets) < 0.04) {
+                sort($offsets);
+
+                return $previewTime + $offsets[intdiv(count($offsets), 2)];
+            }
+        }
+
+        throw new ClipArchiveException('Proxy i originalni snimak nisu mogli da se vremenski usklade.');
+    }
+
+    /** @return array{video_start: float, audio: array<string, float>} */
+    private function segmentTiming(string $segment): array
+    {
+        $video = new Process(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_packets', '-show_entries', 'packet=pts_time', '-of', 'json', $segment]);
+        $audio = new Process(['ffprobe', '-v', 'error', '-select_streams', 'a:0', '-show_packets', '-show_data_hash', 'md5', '-show_entries', 'packet=pts_time,data_hash', '-of', 'json', $segment]);
+        try {
+            $video->mustRun();
+            $audio->mustRun();
+            $videoPackets = json_decode($video->getOutput(), true, flags: JSON_THROW_ON_ERROR)['packets'] ?? [];
+            $audioPackets = json_decode($audio->getOutput(), true, flags: JSON_THROW_ON_ERROR)['packets'] ?? [];
+        } catch (\Throwable $exception) {
+            throw new ClipArchiveException('Vremenske oznake HLS segmenta nisu dostupne.', previous: $exception);
+        }
+
+        $videoStart = null;
+        foreach ($videoPackets as $packet) {
+            if (isset($packet['pts_time'])) {
+                $videoStart = min($videoStart ?? INF, (float) $packet['pts_time']);
+            }
+        }
+        if ($videoStart === null) {
+            throw new ClipArchiveException('HLS segment nema video kadar.');
+        }
+
+        $audioHashes = [];
+        foreach ($audioPackets as $packet) {
+            if (isset($packet['pts_time'], $packet['data_hash'])) {
+                $audioHashes[$packet['data_hash']] = (float) $packet['pts_time'];
+            }
+        }
+
+        return ['video_start' => $videoStart, 'audio' => $audioHashes];
     }
 
     /** @param array<int, array{file: string, start: float, end: float}> $segments
@@ -383,11 +554,13 @@ class ClipArchiveService
         return $selected;
     }
 
-    private function localPlaylist(?string $url): string
+    private function localPlaylist(Event $event): string
     {
+        $url = $event->stream_url;
         $host = parse_url($url ?? '', PHP_URL_HOST);
         $path = parse_url($url ?? '', PHP_URL_PATH);
-        if (! in_array($host, ['127.0.0.1', 'localhost'], true)
+        $previewHost = parse_url((string) config('services.streamcut.preview_base_url'), PHP_URL_HOST);
+        if (! in_array($host, array_filter(['127.0.0.1', 'localhost', $previewHost]), true)
             || ! is_string($path)
             || ! preg_match('~^/live-preview/[A-Za-z0-9_-][A-Za-z0-9._-]*/index\.m3u8$~', $path)) {
             throw new ClipArchiveException('Trajno čuvanje trenutno podržava lokalni HLS izvor događaja.');
@@ -397,6 +570,15 @@ class ClipArchiveService
         $playlist = realpath(public_path(ltrim($path, '/')));
         if (! $root || ! $playlist || ! str_starts_with($playlist, $root.DIRECTORY_SEPARATOR)) {
             throw new ClipArchiveException('HLS prenos trenutno nije dostupan.');
+        }
+
+        $sourcePath = basename(dirname($path));
+        if ($event->streamcut_source_path === $sourcePath) {
+            $originalRoot = realpath(storage_path('app/private/stream-originals'));
+            $originalPlaylist = realpath(storage_path('app/private/stream-originals/'.$sourcePath.'/index.m3u8'));
+            if ($originalRoot && $originalPlaylist && str_starts_with($originalPlaylist, $originalRoot.DIRECTORY_SEPARATOR)) {
+                return $originalPlaylist;
+            }
         }
 
         return $playlist;
@@ -414,8 +596,9 @@ class ClipArchiveService
                 $start = (float) CarbonImmutable::parse(substr($line, 25))->format('U.u');
             } elseif (preg_match('/^#EXTINF:([\d.]+)/', $line, $matches)) {
                 $duration = (float) $matches[1];
-            } elseif (preg_match('/^segment_\d+\.ts$/', $line) && $start !== null && $duration !== null) {
-                $segments[] = ['file' => $line, 'start' => $start, 'end' => $start + $duration];
+            } elseif (preg_match('/^(segment_\d+\.ts)(?:\?v=[A-Za-z0-9]+)?$/', $line, $matches)
+                && $start !== null && $duration !== null) {
+                $segments[] = ['file' => $matches[1], 'start' => $start, 'end' => $start + $duration];
                 $start = null;
                 $duration = null;
             }
