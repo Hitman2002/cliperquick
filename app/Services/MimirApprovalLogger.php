@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\ClipStatus;
+use App\Jobs\SendMimirApprovedClip;
 use App\Models\Clip;
 use App\Models\MimirStream;
 use Illuminate\Support\Facades\Log;
@@ -24,7 +26,7 @@ class MimirApprovalLogger
             }
         }
 
-        return MimirStream::query()->whereNull('url')->latest('id')->value('mimir_id');
+        return null;
     }
 
     /**
@@ -59,9 +61,14 @@ class MimirApprovalLogger
             return;
         }
 
+        $payload = $this->payload($clip, $mimirId);
         Log::channel('send_mimir')->info(json_encode(
-            $this->payload($clip, $mimirId),
+            $payload,
             JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
         ));
+
+        if ($clip->status === ClipStatus::Approved && filled($clip->video_path)) {
+            SendMimirApprovedClip::dispatch($clip->id, $payload);
+        }
     }
 }

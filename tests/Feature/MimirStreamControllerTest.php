@@ -13,7 +13,15 @@ class MimirStreamControllerTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_public_endpoint_logs_payload_and_returns_202(): void
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['services.mimir.api_key' => str_repeat('m', 64)]);
+        $this->withToken(config('services.mimir.api_key'));
+    }
+
+    public function test_authenticated_endpoint_logs_payload_and_returns_202(): void
     {
         $payload = [
             'ID' => 42,
@@ -21,19 +29,59 @@ class MimirStreamControllerTest extends TestCase
             'Segments' => [
                 ['segmentid' => 'segmentid1', 'urlsegment' => 'https://example.com/segment1.mp4'],
             ],
+            'metadata' => ['note' => 'Ceo JSON, uključujući dodatna polja.'],
         ];
-        Log::spy();
+        $body = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        Log::spy()->shouldReceive('channel')->with('mimir_stream')->andReturnSelf();
 
-        $response = $this->postJson('/api/mimir_stream', $payload);
+        $response = $this->call('POST', '/api/mimir_stream', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_AUTHORIZATION' => 'Bearer '.config('services.mimir.api_key'),
+        ], $body);
 
         $response->assertStatus(202)->assertJsonPath('received', true)->assertJsonPath('ID', 42);
-        Log::shouldHaveReceived('info')->once()->with('mimir_stream.received', ['payload' => $payload]);
+        Log::shouldHaveReceived('channel')->twice()->with('mimir_stream');
+        Log::shouldHaveReceived('info')->with('mimir_stream.received', ['body' => $body, 'ip' => '127.0.0.1'])->once();
+        Log::shouldHaveReceived('info')->with('mimir_stream.accepted', [
+            'id' => '42', 'http_status' => 202, 'segment_count' => 0,
+        ])->once();
         $this->assertDatabaseHas('mimir_streams', ['mimir_id' => '42', 'url' => $payload['URL']]);
+    }
+
+    public function test_full_json_is_written_to_its_own_log_when_general_logging_requires_warnings(): void
+    {
+        $logBase = tempnam(sys_get_temp_dir(), 'mimir-json-');
+        config([
+            'logging.channels.single.level' => 'warning',
+            'logging.channels.mimir_stream.path' => $logBase.'.log',
+        ]);
+        $body = "{\n  \"URL\": null,\n  \"Segments\": [],\n  \"metadata\": {\"note\": \"Ceo JSON\", \"nested\": [1, true, null]}\n}";
+
+        try {
+            $response = $this->call('POST', '/api/mimir_stream', [], [], [], [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_ACCEPT' => 'application/json',
+                'HTTP_AUTHORIZATION' => 'Bearer '.config('services.mimir.api_key'),
+            ], $body);
+
+            $response->assertStatus(422)->assertJsonValidationErrors('ID');
+            $logFiles = glob($logBase.'-*.log');
+            $this->assertSame(1, count($logFiles));
+            $record = trim(File::get($logFiles[0]));
+            $this->assertStringNotContainsString("\n", $record);
+            $context = json_decode(explode('mimir_stream.received ', $record, 2)[1], true, flags: JSON_THROW_ON_ERROR);
+            $this->assertSame($body, $context['body']);
+        } finally {
+            Log::channel('mimir_stream')->getLogger()->close();
+            Log::forgetChannel('mimir_stream');
+            File::delete([$logBase, ...glob($logBase.'-*.log')]);
+        }
     }
 
     public function test_missing_url_returns_422(): void
     {
-        Log::spy();
+        Log::spy()->shouldReceive('channel')->with('mimir_stream')->andReturnSelf();
 
         $response = $this->postJson('/api/mimir_stream', ['ID' => 'match-1', 'Segments' => []]);
 
@@ -42,7 +90,7 @@ class MimirStreamControllerTest extends TestCase
 
     public function test_null_url_is_accepted(): void
     {
-        Log::spy();
+        Log::spy()->shouldReceive('channel')->with('mimir_stream')->andReturnSelf();
 
         $response = $this->postJson('/api/mimir_stream', [
             'ID' => 'match-2',
@@ -66,13 +114,27 @@ class MimirStreamControllerTest extends TestCase
         $this->assertDatabaseMissing('mimir_streams', ['mimir_id' => 'bad-utc']);
     }
 
+    public function test_event_start_accepts_utc_seconds_and_normalizes_milliseconds(): void
+    {
+        $this->postJson('/api/mimir_stream', [
+            'ID' => 'utc-seconds', 'URL' => null, 'Segments' => [],
+            'event_start' => '2026-11-05T07:07:33Z',
+        ])->assertAccepted();
+
+        $this->assertSame(
+            '2026-11-05T07:07:33.000Z',
+            MimirStream::query()->where('mimir_id', 'utc-seconds')->value('event_start'),
+        );
+    }
+
     public function test_malformed_json_is_logged_and_returns_400(): void
     {
-        Log::spy();
+        Log::spy()->shouldReceive('channel')->with('mimir_stream')->andReturnSelf();
 
         $response = $this->call('POST', '/api/mimir_stream', [], [], [], [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_ACCEPT' => 'application/json',
+            'HTTP_AUTHORIZATION' => 'Bearer '.config('services.mimir.api_key'),
         ], '{"ID":');
 
         $response->assertStatus(400)->assertJsonPath('message', 'Neispravan JSON.');
@@ -122,6 +184,8 @@ class MimirStreamControllerTest extends TestCase
 
             $metadataPath = $directory.'/segments.json';
             $metadata = json_decode(File::get($metadataPath), true);
+            $this->assertStringContainsString('segment_000000.ts?v='.$metadata['revision'], $manifest);
+            $this->assertStringContainsString('segment_000002.ts?v='.$metadata['revision'], $manifest);
             foreach ($metadata['segments'] as &$storedSegment) {
                 unset($storedSegment['pts_source']);
             }
@@ -137,6 +201,36 @@ class MimirStreamControllerTest extends TestCase
             $this->assertStringContainsString('#EXT-X-PROGRAM-DATE-TIME:2026-11-03T14:30:00.000Z', $finished);
             $this->assertStringContainsString('#EXT-X-PROGRAM-DATE-TIME:2026-11-03T14:30:04.000Z', $finished);
             $this->assertSame('2026-11-03T14:30:00.000Z', MimirStream::query()->where('mimir_id', $recordingId)->value('event_start'));
+        } finally {
+            File::deleteDirectory($directory);
+        }
+    }
+
+    public function test_batch_above_60_segments_is_accepted_in_bounded_downloads(): void
+    {
+        $recordingId = 'test-ts-above-60';
+        $directory = public_path('live-preview/mimir-'.substr(hash('sha256', $recordingId), 0, 24));
+        $this->mock(MimirSegmentDownloader::class, function ($mock): void {
+            $mock->shouldReceive('downloadMany')->times(4)->andReturnUsing(function (array $requests): array {
+                $this->assertCount(20, $requests);
+                $timings = [];
+                foreach ($requests as $request) {
+                    File::put($request['path'], 'test transport stream bytes');
+                    $timings[$request['id']] = ['duration' => 2.0, 'start_time' => 1.4 + $request['id'] * 2];
+                }
+
+                return $timings;
+            });
+        });
+        $segment = fn (int $id): array => ['id' => $id, 'url' => "https://highlights-arena-nippy.b-cdn.net/test/{$id}.ts"];
+
+        try {
+            $this->postJson('/api/mimir_stream', [
+                'ID' => $recordingId, 'URL' => null, 'status' => 'in_progress',
+                'Segments' => array_map($segment, range(0, 79)),
+            ])->assertAccepted()->assertJsonPath('added', 80)->assertJsonPath('total', 80);
+
+            $this->assertSame(80, substr_count(File::get($directory.'/index.m3u8'), '#EXTINF:'));
         } finally {
             File::deleteDirectory($directory);
         }

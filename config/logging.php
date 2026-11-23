@@ -1,5 +1,6 @@
 <?php
 
+use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -65,11 +66,28 @@ return [
             'replace_placeholders' => true,
         ],
 
+        'mimir_stream' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/mimir_stream.log'),
+            'level' => 'info',
+            'max_files' => 90,
+            'permission' => 0640,
+            'locking' => true,
+            'formatter' => LineFormatter::class,
+            'formatter_with' => [
+                'dateFormat' => 'Y-m-d H:i:s',
+                'allowInlineLineBreaks' => false,
+                'ignoreEmptyContextAndExtra' => true,
+            ],
+        ],
+
         'send_mimir' => [
             'driver' => 'single',
             'path' => storage_path('logs/send_mimir.log'),
             'level' => 'info',
-            'formatter' => \Monolog\Formatter\LineFormatter::class,
+            'permission' => 0640,
+            'locking' => true,
+            'formatter' => LineFormatter::class,
             'formatter_with' => ['format' => "%message%\n"],
         ],
 

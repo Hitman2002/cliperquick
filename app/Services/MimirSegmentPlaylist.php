@@ -49,6 +49,8 @@ class MimirSegmentPlaylist
         if (! is_array($state) || ! is_array($state['segments'] ?? null)) {
             throw new MimirSegmentException('Podaci postojeće liste su oštećeni.');
         }
+        $hasRevision = isset($state['revision']);
+        $state['revision'] ??= Str::random(12);
         $storedAnchor = $state['event_start'] ?? null;
         if ($storedAnchor !== null && $eventStartUtc !== null && $storedAnchor !== $eventStartUtc) {
             throw new MimirSegmentException('UTC početak ovog snimka se razlikuje od već sačuvanog.');
@@ -89,7 +91,7 @@ class MimirSegmentPlaylist
             }
             $expected = $id + 1;
         }
-        if ($new === [] && ($storedAnchor !== null || $eventStartUtc === null)
+        if ($new === [] && $hasRevision && ($storedAnchor !== null || $eventStartUtc === null)
             && (! $finish || ($state['finished'] ?? false))
             && File::exists($directory.'/index.m3u8')) {
             return ['playlist_url' => $this->urlFor($recordingId), 'added' => 0, 'total' => $originalCount];
@@ -105,7 +107,10 @@ class MimirSegmentPlaylist
             ];
         }
         try {
-            $timings = $requests === [] ? [] : $this->downloader->downloadMany($requests);
+            $timings = [];
+            foreach (array_chunk($requests, 20) as $batch) {
+                $timings += $this->downloader->downloadMany($batch);
+            }
             foreach ($requests as $request) {
                 $id = $request['id'];
                 $file = sprintf('segment_%06d.ts', $id);
@@ -161,17 +166,17 @@ class MimirSegmentPlaylist
             }
 
             $base = CarbonImmutable::parse($anchor)->utc();
-            $firstPts = $state['segments'][0]['start_time'];
             for ($index = $needsRebase ? 0 : $originalCount; $index < count($state['segments']); $index++) {
                 $segment = &$state['segments'][$index];
                 $previous = $index === 0 ? null : $state['segments'][$index - 1];
                 $gap = $previous === null ? 0.0
                     : $segment['start_time'] - ($previous['start_time'] + $previous['duration']);
                 $segment['discontinuity'] = $previous !== null && abs($gap) > 1;
-                $offsetMs = (int) round(($segment['start_time'] - $firstPts) * 1000);
-                $utc = $offsetMs >= 0 && ($previous === null || $segment['start_time'] >= $previous['start_time'])
-                    ? $base->addMilliseconds($offsetMs)
-                    : CarbonImmutable::parse($previous['utc'])->addMilliseconds((int) round($previous['duration'] * 1000));
+                $utc = $previous === null
+                    ? $base
+                    : CarbonImmutable::parse($previous['utc'])->addMilliseconds(
+                        (int) round(($previous['duration'] + max(0, $gap)) * 1000)
+                    );
                 $segment['utc'] = $utc->format('Y-m-d\TH:i:s.v\Z');
                 unset($segment);
             }
@@ -205,7 +210,7 @@ class MimirSegmentPlaylist
             }
             $lines[] = '#EXT-X-PROGRAM-DATE-TIME:'.$segment['utc'];
             $lines[] = '#EXTINF:'.number_format($segment['duration'], 3, '.', '').',';
-            $lines[] = $segment['file'];
+            $lines[] = $segment['file'].'?v='.$state['revision'];
         }
         if ($state['finished']) {
             $lines[] = '#EXT-X-ENDLIST';

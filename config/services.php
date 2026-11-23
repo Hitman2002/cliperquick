@@ -50,7 +50,21 @@ return [
     ],
 
     'mimir' => [
+        'api_key' => env('MIMIR_API_KEY'),
         'segment_hosts' => array_filter(array_map('trim', explode(',', env('MIMIR_SEGMENT_HOSTS', 'highlights-arena-nippy.b-cdn.net')))),
+        'mp4_hosts' => array_values(array_filter(array_map(fn (string $host): string => strtolower(trim($host)), explode(',', env('MIMIR_MP4_HOSTS', 'highlights-arena-nippy.b-cdn.net,img-mimir-general-media-location-002.s3.eu-west-1.amazonaws.com,mb10-mimir-prods-generated-media.s3.eu-west-1.amazonaws.com'))))),
+        'processed_url' => env('MIMIR_PROCESSED_URL'),
+        'verify_ssl' => env('MIMIR_VERIFY_SSL', true),
+    ],
+
+    'final_highlights' => [
+        'enabled' => env('FINAL_HIGHLIGHTS_ENABLED', false),
+        'host' => env('FINAL_HIGHLIGHTS_HOST', 'u721180.your-storagebox.de'),
+        'user' => env('FINAL_HIGHLIGHTS_USER', 'u721180'),
+        'port' => env('FINAL_HIGHLIGHTS_PORT', 23),
+        'key' => env('FINAL_HIGHLIGHTS_KEY', '/var/lib/cliper-storagebox/id_ed25519'),
+        'known_hosts' => env('FINAL_HIGHLIGHTS_KNOWN_HOSTS', '/var/lib/cliper-storagebox/known_hosts'),
+        'mount_path' => env('FINAL_HIGHLIGHTS_MOUNT_PATH', '/mnt/cliper-storagebox'),
     ],
 
 ];

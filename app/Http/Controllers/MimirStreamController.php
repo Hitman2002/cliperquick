@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exceptions\MimirSegmentException;
 use App\Models\MimirStream;
 use App\Services\MimirSegmentPlaylist;
+use App\Services\MimirTestMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,13 +15,18 @@ use JsonException;
 
 class MimirStreamController extends Controller
 {
-    public function __invoke(Request $request, MimirSegmentPlaylist $playlist): JsonResponse
+    public function __invoke(Request $request, MimirSegmentPlaylist $playlist, MimirTestMode $testMode): JsonResponse
     {
         $body = $request->getContent();
 
         if (strlen($body) > 1_000_000) {
             return response()->json(['message' => 'JSON je prevelik.'], 413);
         }
+
+        Log::channel('mimir_stream')->info('mimir_stream.received', [
+            'body' => $body,
+            'ip' => $request->ip(),
+        ]);
 
         try {
             $payload = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
@@ -29,8 +35,6 @@ class MimirStreamController extends Controller
 
             return response()->json(['message' => 'Neispravan JSON.'], 400);
         }
-
-        Log::info('mimir_stream.received', ['payload' => $payload]);
 
         if (! is_array($payload) || array_is_list($payload)) {
             return response()->json(['message' => 'Očekuje se JSON objekat.'], 400);
@@ -50,8 +54,8 @@ class MimirStreamController extends Controller
                 }
             }],
             'URL' => ['present', 'nullable', 'string', 'url', 'max:2048'],
-            'Segments' => ['present', 'array', 'max:30'],
-            'event_start' => ['nullable', 'date_format:Y-m-d\TH:i:s.v\Z'],
+            'Segments' => ['present', 'array'],
+            'event_start' => ['nullable', 'date_format:Y-m-d\TH:i:s.v\Z,Y-m-d\TH:i:s\Z'],
         ]);
 
         if ($validator->fails()) {
@@ -117,6 +121,13 @@ class MimirStreamController extends Controller
             $recording->event_start = $eventStart;
         }
         $recording->save();
+
+        $testMode->enqueue($recording, $payload['URL']);
+        Log::channel('mimir_stream')->info('mimir_stream.accepted', [
+            'id' => $recordingId,
+            'http_status' => 202,
+            'segment_count' => count($segments),
+        ]);
 
         return response()->json(['received' => true, 'ID' => $payload['ID']] + ($result ?? []), 202);
     }
