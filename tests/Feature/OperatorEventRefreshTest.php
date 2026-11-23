@@ -1,0 +1,122 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\EventStatus;
+use App\Models\Event;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class OperatorEventRefreshTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_refresh_displays_a_new_event_after_an_empty_list(): void
+    {
+        Http::fake();
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        $this->actingAs($operator)->get('/operator/events', ['X-Events-Refresh' => 'true'])
+            ->assertOk()
+            ->assertSee('Još nema događaja')
+            ->assertDontSee('id="operator-shell"', false);
+
+        $event = Event::factory()->create(['competition' => 'New event league']);
+
+        $this->get('/operator/events', ['X-Events-Refresh' => 'true'])
+            ->assertOk()
+            ->assertSee('New event league')
+            ->assertSee('data-open-modal="edit-event-'.$event->id.'-modal"', false)
+            ->assertSee('data-event-form', false)
+            ->assertDontSee('id="create-event-modal"', false)
+            ->assertDontSee('id="filter-from"', false)
+            ->assertDontSee('id="operator-shell"', false);
+    }
+
+    public function test_refresh_preserves_period_team_sorting_and_pagination(): void
+    {
+        Http::fake();
+        $operator = User::factory()->create(['role' => 'operator']);
+        Event::factory()->count(8)->create([
+            'home_team' => 'Spain', 'competition' => 'Earlier matching league', 'kickoff_at' => '2026-11-02 12:00:00',
+        ]);
+        $event = Event::factory()->create([
+            'home_team' => 'Spain', 'competition' => 'Target league', 'kickoff_at' => '2026-11-10 12:00:00',
+        ]);
+        Event::factory()->create([
+            'home_team' => 'France', 'away_team' => 'Germany', 'competition' => 'Wrong team league', 'kickoff_at' => '2026-11-09 12:00:00',
+        ]);
+        Event::factory()->create([
+            'home_team' => 'Spain', 'competition' => 'Before period league', 'kickoff_at' => '2026-10-31 12:00:00',
+        ]);
+        Event::factory()->create([
+            'home_team' => 'Spain', 'competition' => 'After period league', 'kickoff_at' => '2026-12-01 12:00:00',
+        ]);
+
+        $this->actingAs($operator)
+            ->get('/operator/events?from=2026-11-01&to=2026-11-30&team=Spain&sort=oldest&page=2', ['X-Events-Refresh' => 'true'])
+            ->assertOk()
+            ->assertSee('Target league')
+            ->assertSee('data-open-modal="edit-event-'.$event->id.'-modal"', false)
+            ->assertDontSee('Earlier matching league')
+            ->assertDontSee('Wrong team league')
+            ->assertDontSee('Before period league')
+            ->assertDontSee('After period league')
+            ->assertSee('from=2026-11-01', false)
+            ->assertSee('to=2026-11-30', false)
+            ->assertSee('team=Spain', false)
+            ->assertSee('sort=oldest', false);
+    }
+
+    public function test_refresh_detects_changed_event_data_even_when_its_timestamp_is_unchanged(): void
+    {
+        Http::fake();
+        $operator = User::factory()->create(['role' => 'operator']);
+        $event = Event::factory()->create(['competition' => 'Original league']);
+        $initialResponse = $this->actingAs($operator)->get('/operator/events', ['X-Events-Refresh' => 'true']);
+        $initialResponse->assertOk()->assertSee('Original league');
+        preg_match('/data-events-version="([^"]+)"/', $initialResponse->getContent(), $version);
+        $event->timestamps = false;
+        $event->update(['competition' => 'Updated league', 'status' => EventStatus::Finished]);
+
+        $this->get('/operator/events', ['X-Events-Refresh' => 'true'])
+            ->assertOk()
+            ->assertSee('Updated league')
+            ->assertSee('data-event-status="finished"', false)
+            ->assertDontSee('Original league')
+            ->assertDontSee('data-events-version="'.$version[1].'"', false);
+    }
+
+    public function test_refresh_displays_the_filtered_empty_state(): void
+    {
+        Event::factory()->create(['home_team' => 'Spain', 'away_team' => 'Argentina']);
+
+        $this->actingAs(User::factory()->create(['role' => 'operator']))
+            ->get('/operator/events?team=Missing', ['X-Events-Refresh' => 'true'])
+            ->assertOk()
+            ->assertSee('Nema događaja za izabrane filtere');
+    }
+
+    public function test_guest_refresh_redirects_to_login(): void
+    {
+        $this->get('/operator/events', ['X-Events-Refresh' => 'true'])->assertRedirect('/login');
+    }
+
+    public function test_admin_cannot_refresh_operator_events(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']))
+            ->get('/operator/events', ['X-Events-Refresh' => 'true'])
+            ->assertForbidden();
+    }
+
+    public function test_refresh_header_on_other_sections_returns_the_full_page(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'operator']))
+            ->get('/operator/profile', ['X-Events-Refresh' => 'true'])
+            ->assertOk()
+            ->assertSee('id="operator-shell"', false)
+            ->assertSee('Podaci o nalogu');
+    }
+}

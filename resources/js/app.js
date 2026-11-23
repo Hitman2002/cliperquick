@@ -1,9 +1,12 @@
 import { attachHlsVideo } from './hls-video.js';
+import { afterVideoReady } from './media-ready.js';
+import { initializeClipList } from './clip-list.js';
+import { initializeEventList } from './event-list.js';
 import './event-editor.js';
-import './event-create.js';
-import './event-live.js';
+import { initializeEventForms } from './event-create.js';
+import { updateLiveIndicators } from './event-live.js';
 import './stream-list.js';
-import './operator-selects.js';
+import { initializeOperatorSelects } from './operator-selects.js';
 import './storage-box.js';
 
 const statusToast = document.querySelector('[data-status-toast]');
@@ -86,15 +89,15 @@ if (profileWrap && profileToggle && profileMenu) {
     sidebarToggle?.addEventListener('click', () => setProfileMenuOpen(false));
 }
 
-document.querySelectorAll('[data-open-modal]').forEach((trigger) => {
+const initializeModalTrigger = (trigger) => {
     trigger.addEventListener('click', () => {
         const dialog = document.getElementById(trigger.dataset.openModal);
         dialog?.showModal();
         dialog?.dispatchEvent(new Event('clip-modal-open'));
     });
-});
+};
 
-document.querySelectorAll('dialog').forEach((dialog) => {
+const initializeDialog = (dialog) => {
     dialog.querySelectorAll('[data-close-modal]').forEach((closeButton) => {
         closeButton.addEventListener('click', () => dialog.close());
     });
@@ -118,11 +121,14 @@ document.querySelectorAll('dialog').forEach((dialog) => {
     if (dialog.hasAttribute('data-auto-open')) {
         dialog.showModal();
     }
-});
+};
 
-document.querySelectorAll('[data-clip-editor]').forEach((clipEditor) => {
+const initializeClipEditor = (clipEditor) => {
     const video = clipEditor.querySelector('[data-editor-video]');
-    const thumbnailVideo = clipEditor.querySelector('[data-thumbnail-video]');
+    const muteButton = clipEditor.querySelector('[data-clip-mute]');
+    const volumeInput = clipEditor.querySelector('[data-clip-volume]');
+    const thumbnailCanvas = clipEditor.querySelector('[data-thumbnail-canvas]');
+    const thumbnailContext = thumbnailCanvas?.getContext('2d');
     const thumbnailFallback = clipEditor.querySelector('[data-thumbnail-fallback]');
     const teamSelect = clipEditor.querySelector('[data-team-select]');
     const playerInput = clipEditor.querySelector('[data-player-input]');
@@ -139,6 +145,8 @@ document.querySelectorAll('[data-clip-editor]').forEach((clipEditor) => {
     const trimHandles = [...clipEditor.querySelectorAll('[data-trim-handle]')];
     const inInput = clipEditor.querySelector('[data-cut-in]');
     const outInput = clipEditor.querySelector('[data-cut-out]');
+    const pivotInput = clipEditor.querySelector('[data-pivot-input]');
+    const pivotMarker = clipEditor.querySelector('[data-pivot-marker]');
     const clipDurationInput = clipEditor.querySelector('[data-clip-duration]');
     const selection = clipEditor.querySelector('[data-selection]');
     const playhead = clipEditor.querySelector('[data-playhead]');
@@ -151,6 +159,9 @@ document.querySelectorAll('[data-clip-editor]').forEach((clipEditor) => {
     };
     const setText = (selector, value) => { clipEditor.querySelector(selector).textContent = value; };
     const hasSource = () => clipEditor.dataset.hasSource === '1';
+    let pivotMediaTime = pivotInput.value === '' ? null : (hasSource() ? Number(inInput.value) : 0) + Number(pivotInput.value) / 1000;
+    const pivotInsideCut = () => pivotMediaTime === null || !hasSource()
+        || (pivotMediaTime >= Number(inInput.value) && pivotMediaTime <= Number(outInput.value));
     const duration = () => Number.isFinite(video.duration)
         ? video.duration
         : video.seekable.length ? video.seekable.end(video.seekable.length - 1) : 0;
@@ -158,30 +169,23 @@ document.querySelectorAll('[data-clip-editor]').forEach((clipEditor) => {
     let thumbnailSuppressed = false;
     let thumbnailDelayTimer = null;
     const updateThumbnail = () => {
-        if (thumbnailSuppressed || !thumbnailVideo || !Number.isFinite(thumbnailVideo.duration) || thumbnailVideo.duration <= 0) return;
-        const cutIn = Number(inInput.value);
-        const cutOut = Number(outInput.value);
-        const midpoint = hasSource() && cutOut > cutIn
-            ? (cutIn + cutOut) / 2
-            : thumbnailVideo.duration / 2;
-        const target = Math.max(0, Math.min(thumbnailVideo.duration - 0.1, midpoint));
+        if (thumbnailSuppressed || !thumbnailContext || video.readyState < 2 || !video.videoWidth) return;
+        const target = video.currentTime;
         if (thumbnailTarget !== null && Math.abs(target - thumbnailTarget) < 0.5) return;
         try {
-            thumbnailVideo.currentTime = target;
+            if (thumbnailCanvas.width !== 320) thumbnailCanvas.width = 320;
+            const height = Math.round(320 * video.videoHeight / video.videoWidth);
+            if (thumbnailCanvas.height !== height) thumbnailCanvas.height = height;
+            thumbnailContext.drawImage(video, 0, 0, thumbnailCanvas.width, thumbnailCanvas.height);
             thumbnailTarget = target;
+            thumbnailCanvas.classList.remove('hidden');
+            thumbnailFallback.classList.add('hidden');
         } catch {
             // Keep the graphic fallback when this video cannot be seeked.
         }
     };
-    thumbnailVideo?.addEventListener('loadedmetadata', updateThumbnail);
-    thumbnailVideo?.addEventListener('seeked', () => {
-        thumbnailVideo.classList.remove('hidden');
-        thumbnailFallback.classList.add('hidden');
-    });
-    thumbnailVideo?.addEventListener('error', () => {
-        thumbnailVideo.classList.add('hidden');
-        thumbnailFallback.classList.remove('hidden');
-    });
+    video.addEventListener('loadeddata', updateThumbnail);
+    video.addEventListener('seeked', updateThumbnail);
     const selectedRating = () => Number(ratingStars.querySelector('input[name="rating"]:checked')?.value || 0);
     const paintRating = (value) => {
         ratingStars.querySelectorAll('[data-rating-star]').forEach((star) => {
@@ -235,18 +239,32 @@ document.querySelectorAll('[data-clip-editor]').forEach((clipEditor) => {
             const payload = await response.json();
             if (request.signal.aborted) return;
             tagsList.replaceChildren();
-            (Array.isArray(payload.tags) ? payload.tags : []).forEach((tag) => {
-                if (typeof tag.label !== 'string' || typeof tag.value !== 'string') return;
-                const chip = document.createElement('span');
-                chip.className = 'inline-flex max-w-full items-center gap-1 rounded-lg bg-[#302244] px-2 py-1 text-[11px] text-[#e2d7ed]';
-                const label = document.createElement('span');
-                label.className = 'font-medium opacity-70';
-                label.textContent = `${tag.label}:`;
-                const value = document.createElement('span');
-                value.className = 'truncate font-semibold';
-                value.textContent = tag.value;
-                chip.append(label, value);
-                tagsList.append(chip);
+            (Array.isArray(payload.groups) ? payload.groups : []).forEach((group) => {
+                if (typeof group.label !== 'string' || !Array.isArray(group.tags)) return;
+                const section = document.createElement('section');
+                section.dataset.tagGroup = group.key;
+                section.setAttribute('aria-label', group.label);
+                const heading = document.createElement('h4');
+                heading.className = 'mb-1.5 text-[10px] font-bold uppercase tracking-wide text-[#a99abb]';
+                heading.textContent = group.label;
+                const details = document.createElement('dl');
+                details.className = 'grid grid-cols-2 gap-1.5';
+                group.tags.forEach((tag) => {
+                    if (typeof tag.label !== 'string' || typeof tag.value !== 'string') return;
+                    const item = document.createElement('div');
+                    item.className = 'min-w-0 rounded-lg bg-[#302244] px-2 py-1.5 text-[11px]';
+                    const label = document.createElement('dt');
+                    label.className = 'text-[#b9abca]';
+                    label.textContent = tag.label;
+                    const value = document.createElement('dd');
+                    value.className = 'mt-0.5 break-words font-semibold text-[#eee5f5]';
+                    value.textContent = tag.value;
+                    item.append(label, value);
+                    details.append(item);
+                });
+                if (!details.childElementCount) return;
+                section.append(heading, details);
+                tagsList.append(section);
             });
             tagsStatus.textContent = tagsList.childElementCount ? '' : 'Nema dostupnih tagova.';
         } catch (error) {
@@ -354,7 +372,10 @@ document.querySelectorAll('[data-clip-editor]').forEach((clipEditor) => {
         }
     };
 
-    playerInput.addEventListener('focus', renderPlayerOptions);
+    playerInput.addEventListener('focus', () => {
+        if (!playerRequest) loadPlayers(true);
+        renderPlayerOptions();
+    });
     playerInput.addEventListener('input', () => {
         playerInput.setCustomValidity('');
         clearTags();
@@ -383,33 +404,54 @@ document.querySelectorAll('[data-clip-editor]').forEach((clipEditor) => {
         playerInput.setAttribute('aria-activedescendant', options[activePlayerIndex].id);
         options[activePlayerIndex].scrollIntoView({ block: 'nearest' });
     });
-    document.addEventListener('pointerdown', (event) => {
+    const closePlayerOptionsOutside = (event) => {
         if (!playerCombobox.contains(event.target)) closePlayerOptions();
-    });
+    };
+    document.addEventListener('pointerdown', closePlayerOptionsOutside);
     clipEditor.querySelector('[data-clip-form]').addEventListener('submit', (event) => {
+        if (event.submitter?.value === 'approve' && clipEditor.dataset.proxyReady !== '1') {
+            event.preventDefault();
+            contextStatus.textContent = 'Sačekajte da se pripremi proxy snimak.';
+            return;
+        }
+        if (!pivotInsideCut()) {
+            event.preventDefault();
+            clipEditor.querySelector('[data-pivot-label]').textContent = 'van reza';
+            clipEditor.querySelector('[data-mark-pivot]').focus();
+            return;
+        }
         const player = playerInput.value.trim();
         if (player && playerNames.length && !playerNames.includes(player) && !isSavedSelection(player)) {
             event.preventDefault();
             playerInput.setCustomValidity('Izaberite igrača iz ponuđenog spiska.');
             playerInput.reportValidity();
+            return;
+        }
+        if (event.submitter?.value === 'approve') {
+            const offset = Number(clipEditor.dataset.cutOffset) || 0;
+            inInput.value = String(Math.round(Number(inInput.value) + offset));
+            outInput.value = String(Math.round(Number(outInput.value) + offset));
         }
     });
 
     teamSelect.addEventListener('change', () => loadPlayers());
     let hlsInstance = null;
-    let thumbnailHlsInstance = null;
+    let playbackSession = null;
+    let mp4Source = video.getAttribute('src');
     let contextLoading = false;
     let contextAttempts = 0;
     let contextTimer = null;
     const loadContext = async () => {
-        if (!clipEditor.dataset.contextUrl || clipEditor.dataset.contextReady === '1' || contextLoading) return;
+        if (!clipEditor.dataset.contextUrl || clipEditor.dataset.proxyReady === '1' || contextLoading) return;
         contextLoading = true;
+        const session = playbackSession;
         contextAttempts += 1;
         contextStatus.textContent = 'Priprema dodatnog snimka…';
         try {
             const response = await fetch(clipEditor.dataset.contextUrl, {
                 method: 'POST',
                 headers: { Accept: 'application/json', 'X-CSRF-TOKEN': clipEditor.dataset.csrf },
+                signal: session?.signal,
             });
             if (!response.ok) {
                 const error = new Error('Context unavailable');
@@ -417,71 +459,83 @@ document.querySelectorAll('[data-clip-editor]').forEach((clipEditor) => {
                 throw error;
             }
             const context = await response.json();
-            if (!clipEditor.closest('dialog')?.open) return;
+            if (session !== playbackSession || session?.signal.aborted || !clipEditor.closest('dialog')?.open) return;
             video.pause();
             if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
             delete video.dataset.hlsUrl;
             video.removeAttribute('src');
             if (context.format === 'hls') {
                 video.dataset.hlsUrl = context.url;
-                hlsInstance = await attachHlsVideo(video);
+                const instance = await attachHlsVideo(video, () => {}, { signal: session?.signal });
+                if (session !== playbackSession) { instance?.destroy(); return; }
+                hlsInstance = instance;
             } else {
+                mp4Source = context.url;
                 video.src = context.url;
                 video.load();
             }
             video.classList.remove('hidden');
+            clipEditor.querySelector('[data-no-video]')?.classList.add('hidden');
+            clipEditor.querySelector('[data-no-video-message]')?.classList.add('hidden');
             inInput.value = String(context.cutIn);
             outInput.value = String(context.cutOut);
+            clipEditor.dataset.cutOffset = String(context.cutOffset);
+            clipEditor.dataset.proxyReady = '1';
+            pivotMediaTime = pivotInput.value === '' ? null : Number(context.cutIn) + Number(pivotInput.value) / 1000;
             clipEditor.dataset.hasSource = '1';
             clipEditor.dataset.contextReady = '1';
             contextStatus.textContent = '';
             thumbnailTarget = null;
-            if (thumbnailVideo) {
-                thumbnailHlsInstance?.destroy();
-                thumbnailHlsInstance = null;
-                thumbnailVideo.removeAttribute('src');
-                delete thumbnailVideo.dataset.hlsUrl;
-                if (context.format === 'hls') {
-                    thumbnailVideo.dataset.hlsUrl = context.url;
-                    thumbnailHlsInstance = await attachHlsVideo(thumbnailVideo);
-                } else {
-                    thumbnailVideo.src = context.url;
-                    thumbnailVideo.load();
-                }
-            }
             render();
         } catch (error) {
+            if (error.name === 'AbortError' || session !== playbackSession) return;
             if (error.retryable && contextAttempts < 8 && clipEditor.closest('dialog')?.open) {
                 contextStatus.textContent = 'Čeka se završetak snimka posle klipa…';
                 contextTimer = window.setTimeout(loadContext, 5000);
             } else {
-                contextStatus.textContent = 'Dodatni snimak nije dostupan; originalni klip ostaje za pregled.';
+                contextStatus.textContent = 'Proxy snimak nije dostupan za ovaj klip.';
             }
         } finally {
             contextLoading = false;
         }
     };
     const loadClip = async () => {
-        loadPlayers(true);
+        playbackSession?.abort();
+        const session = new AbortController();
+        playbackSession = session;
+        video.preload = 'auto';
+        if (!video.dataset.hlsUrl && !mp4Source) {
+            loadPlayers(true);
+            loadContext();
+            return;
+        }
+        afterVideoReady(video, () => {
+            if (!playerRequest) loadPlayers(true);
+            loadContext();
+        }, { signal: session.signal });
         if (video.dataset.hlsUrl && !hlsInstance) {
-            hlsInstance = await attachHlsVideo(video);
+            const instance = await attachHlsVideo(video, (message) => { contextStatus.textContent = message; }, { signal: session.signal });
+            if (session !== playbackSession) { instance?.destroy(); return; }
+            hlsInstance = instance;
         }
-        if (thumbnailVideo?.dataset.hlsUrl && !thumbnailHlsInstance) {
-            thumbnailHlsInstance = await attachHlsVideo(thumbnailVideo);
+        if (!video.dataset.hlsUrl && mp4Source) {
+            video.src = mp4Source;
+            video.load();
         }
-        if (video.getAttribute('src') && video.readyState === 0) video.load();
-        if (thumbnailVideo?.getAttribute('src') && thumbnailVideo.readyState === 0) thumbnailVideo.load();
-        loadContext();
     };
     clipEditor.closest('dialog')?.addEventListener('clip-modal-open', loadClip);
     clipEditor.closest('dialog')?.addEventListener('close', () => {
         if (contextTimer) window.clearTimeout(contextTimer);
         contextTimer = null;
         contextAttempts = 0;
-        hlsInstance?.destroy();
+        playbackSession?.abort();
+        playerRequest?.abort();
+        playerRequest = null;
+        tagsRequest?.abort();
         hlsInstance = null;
-        thumbnailHlsInstance?.destroy();
-        thumbnailHlsInstance = null;
+        video.preload = 'none';
+        video.removeAttribute('src');
+        video.load();
     });
     if (clipEditor.closest('dialog')?.open) loadClip();
 
@@ -518,7 +572,11 @@ document.querySelectorAll('[data-clip-editor]').forEach((clipEditor) => {
         const cutIn = Number(inInput.value) || 0;
         const cutOut = Number(outInput.value) || 0;
         const availableStart = video.seekable.length ? video.seekable.start(0) : 0;
-        if (clipEditor.dataset.contextReady === '1') return [0, total];
+        if (clipEditor.dataset.contextReady === '1') {
+            const before = Number(clipEditor.dataset.contextBefore);
+            const after = Number(clipEditor.dataset.contextAfter);
+            return [Math.max(availableStart, cutIn - before), Math.min(total || cutOut + after, cutOut + after)];
+        }
         if (hasSource()) return [Math.max(availableStart, cutIn - 30), Math.min(total || cutOut + 30, cutOut + 30)];
         return [0, total];
     };
@@ -536,6 +594,12 @@ document.querySelectorAll('[data-clip-editor]').forEach((clipEditor) => {
         selection.style.left = hasSource() ? percent(cutIn) + '%' : '0%';
         selection.style.width = hasSource() ? Math.max(0, percent(cutOut) - percent(cutIn)) + '%' : '100%';
         playhead.style.left = percent(video.currentTime || 0) + '%';
+        pivotMarker.hidden = pivotMediaTime === null || pivotMediaTime < windowStart || pivotMediaTime > windowEnd;
+        if (!pivotMarker.hidden) pivotMarker.style.left = percent(pivotMediaTime) + '%';
+        if (pivotMediaTime !== null) {
+            pivotInput.value = pivotInsideCut() ? String(Math.round((pivotMediaTime - (hasSource() ? cutIn : 0)) * 1000)) : '';
+        }
+        setText('[data-pivot-label]', pivotMediaTime === null ? '--:--' : (pivotInsideCut() ? formatTime(pivotMediaTime - (hasSource() ? cutIn : 0)) : 'van reza'));
         trimHandles.forEach((handle) => {
             const isStart = handle.dataset.trimHandle === 'in';
             const value = isStart ? cutIn : cutOut;
@@ -556,10 +620,12 @@ document.querySelectorAll('[data-clip-editor]').forEach((clipEditor) => {
         setText('[data-play-label]', video.paused ? 'Pusti' : 'Pauziraj');
         clipEditor.querySelectorAll('[data-mark-in], [data-mark-out]').forEach((button) => { button.disabled = !hasSource() || !total; });
         clipEditor.querySelectorAll('[data-play-toggle], [data-step]').forEach((button) => { button.disabled = !total; });
+        clipEditor.querySelector('[data-mark-pivot]').disabled = !total;
         scrubber.disabled = !total;
     };
 
-    new ResizeObserver(render).observe(timeScale);
+    const resizeObserver = new ResizeObserver(render);
+    resizeObserver.observe(timeScale);
 
     video.addEventListener('loadedmetadata', () => {
         if (hasSource()) {
@@ -692,19 +758,138 @@ document.querySelectorAll('[data-clip-editor]').forEach((clipEditor) => {
         pendingPreviewTime = null;
         thumbnailSuppressed = false;
     });
+    let lastAudibleVolume = 0.3;
+    video.controls = false;
+    video.volume = lastAudibleVolume;
+    video.muted = false;
+    const updateVolumeControls = () => {
+        if (video.volume > 0) lastAudibleVolume = video.volume;
+        const audible = !video.muted && video.volume > 0;
+        muteButton.setAttribute('aria-label', audible ? 'Isključi zvuk' : 'Uključi zvuk');
+        muteButton.setAttribute('aria-pressed', String(!audible));
+        muteButton.title = audible ? 'Isključi zvuk' : 'Uključi zvuk';
+        muteButton.querySelector('[data-volume-wave]').classList.toggle('hidden', !audible);
+        muteButton.querySelector('[data-volume-slash]').classList.toggle('hidden', audible);
+        volumeInput.value = String(Math.round(video.volume * 100));
+    };
+    muteButton.addEventListener('click', () => {
+        if (video.muted || video.volume === 0) {
+            if (video.volume === 0) video.volume = lastAudibleVolume;
+            video.muted = false;
+        } else {
+            video.muted = true;
+        }
+        updateVolumeControls();
+    });
+    volumeInput.addEventListener('input', () => {
+        video.volume = Number(volumeInput.value) / 100;
+        video.muted = video.volume === 0;
+        updateVolumeControls();
+    });
+    video.addEventListener('volumechange', updateVolumeControls);
+    updateVolumeControls();
     clipEditor.querySelector('[data-play-toggle]').addEventListener('click', () => {
         if (video.paused) video.play(); else video.pause();
     });
     clipEditor.querySelectorAll('[data-step]').forEach((button) => button.addEventListener('click', () => {
         video.currentTime = Math.max(0, Math.min(duration(), video.currentTime + Number(button.dataset.step)));
     }));
-    clipEditor.querySelector('[data-mark-in]').addEventListener('click', () => {
-        const next = Math.floor(video.currentTime);
-        if (next < Number(outInput.value)) { inInput.value = String(next); render(); }
+    const markCut = (edge) => {
+        if (!hasSource() || !duration() || !Number.isFinite(video.currentTime)) return;
+        const lastSecond = Math.floor(duration());
+        if (lastSecond < 1) return;
+        const next = edge === 'in'
+            ? Math.min(lastSecond - 1, Math.max(0, Math.floor(video.currentTime)))
+            : Math.min(lastSecond, Math.max(1, Math.ceil(video.currentTime)));
+        if (edge === 'in') {
+            inInput.value = String(next);
+            if (next >= Number(outInput.value)) outInput.value = String(next + 1);
+        } else {
+            outInput.value = String(next);
+            if (next <= Number(inInput.value)) inInput.value = String(Math.max(0, next - 1));
+        }
+        render();
+    };
+    clipEditor.querySelector('[data-mark-in]').addEventListener('click', () => markCut('in'));
+    clipEditor.querySelector('[data-mark-out]').addEventListener('click', () => markCut('out'));
+    const markPivot = () => {
+        if (!duration() || !Number.isFinite(video.currentTime)) return;
+        pivotMediaTime = video.currentTime;
+        render();
+    };
+    clipEditor.querySelector('[data-mark-pivot]').addEventListener('click', markPivot);
+    let playingMarkedCut = false;
+    clipEditor.closest('dialog')?.addEventListener('close', () => { playingMarkedCut = false; });
+    video.addEventListener('timeupdate', () => {
+        if (!playingMarkedCut || video.paused || video.currentTime < Number(outInput.value)) return;
+        playingMarkedCut = false;
+        video.pause();
+        video.currentTime = Number(outInput.value);
     });
-    clipEditor.querySelector('[data-mark-out]').addEventListener('click', () => {
-        const next = Math.ceil(video.currentTime);
-        if (next > Number(inInput.value)) { outInput.value = String(next); render(); }
-    });
+    const markShortcut = (event) => {
+        if (event.ctrlKey || event.metaKey || event.altKey
+            || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)
+            || document.activeElement?.isContentEditable || !clipEditor.closest('dialog')?.open) return;
+        const key = event.key.toLowerCase();
+        if (key === 'a' || key === 'd' || key === 'z' || key === 'x') {
+            if (!duration()) return;
+            event.preventDefault();
+            if (key === 'z' || key === 'x') video.pause();
+            const availableStart = video.seekable.length ? video.seekable.start(0) : 0;
+            const step = key === 'a' ? -5 : key === 'd' ? 5 : key === 'z' ? -1 : 1;
+            const next = key === 'z' || key === 'x'
+                ? Math.round(video.currentTime * 50 + step) / 50
+                : video.currentTime + step;
+            video.currentTime = Math.max(availableStart, Math.min(duration(), next));
+            render();
+            return;
+        }
+        if (event.repeat) return;
+        if (event.code === 'Space' || event.key === ' ') {
+            event.preventDefault();
+            clipEditor.querySelector('[data-play-toggle]').click();
+            return;
+        }
+        if (key === 'w') {
+            const start = Number(inInput.value);
+            const end = Number(outInput.value);
+            if (!hasSource() || !duration() || !Number.isFinite(start) || !Number.isFinite(end) || end <= start) return;
+            event.preventDefault();
+            playingMarkedCut = true;
+            video.currentTime = start;
+            video.play().catch(() => { playingMarkedCut = false; });
+            return;
+        }
+        if (!['q', 'e', 'p'].includes(key)) return;
+        event.preventDefault();
+        if (key === 'p') markPivot();
+        else markCut(key === 'q' ? 'in' : 'out');
+    };
+    document.addEventListener('keydown', markShortcut);
+    clipEditor.addEventListener('clip-editor-destroy', () => {
+        document.removeEventListener('keydown', markShortcut);
+        document.removeEventListener('pointerdown', closePlayerOptionsOutside);
+        resizeObserver.disconnect();
+        playerRequest?.abort();
+        tagsRequest?.abort();
+        window.clearTimeout(contextTimer);
+        window.clearTimeout(previewSeekTimer);
+        window.clearTimeout(thumbnailDelayTimer);
+        playbackSession?.abort();
+        video.pause();
+    }, { once: true });
     render();
-});
+};
+
+const initializeWorkspaceContent = (root) => {
+    initializeEventForms(root);
+    root.querySelectorAll('[data-open-modal]').forEach(initializeModalTrigger);
+    root.querySelectorAll('dialog').forEach(initializeDialog);
+    root.querySelectorAll('[data-clip-editor]').forEach(initializeClipEditor);
+    initializeOperatorSelects(root);
+    updateLiveIndicators(root);
+};
+
+initializeWorkspaceContent(document);
+initializeClipList(initializeWorkspaceContent);
+initializeEventList(initializeWorkspaceContent);

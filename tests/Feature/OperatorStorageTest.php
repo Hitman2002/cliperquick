@@ -16,6 +16,22 @@ class OperatorStorageTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_remote_final_clip_has_a_playback_button_in_storage_box(): void
+    {
+        Http::fake();
+        Storage::fake('public');
+        $operator = User::factory()->create(['role' => 'operator']);
+        $event = Event::factory()->create();
+        $clip = Clip::factory()->for($event)->create(['status' => ClipStatus::Approved]);
+        $clip->update(['video_path' => "final_highlights/events/event-{$event->id}/clip-{$clip->id}/final-0123456789abcdef.mp4"]);
+
+        $this->actingAs($operator)->get(route('operator.storage.show', $event))
+            ->assertOk()
+            ->assertSee('Pusti klip')
+            ->assertSee(route('operator.clips.video', $clip))
+            ->assertDontSee('Video fajl nije dostupan');
+    }
+
     public function test_approval_moves_a_clip_from_combo_to_its_event_in_storage_box(): void
     {
         Http::fake();

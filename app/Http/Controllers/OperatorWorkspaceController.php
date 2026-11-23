@@ -8,12 +8,13 @@ use App\Models\Clip;
 use App\Models\Event;
 use App\Models\MimirStream;
 use App\Models\Stream;
+use App\Services\MimirTestMode;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class OperatorWorkspaceController extends Controller
 {
-    public function __invoke(Request $request, ?string $section = 'events'): View
+    public function __invoke(Request $request, ?string $section = 'events'): View|string
     {
         $sections = static::sections();
 
@@ -44,7 +45,22 @@ class OperatorWorkspaceController extends Controller
                 ->paginate(12);
         }
 
-        return view('operator.workspace', $data);
+        if ($section === 'settings') {
+            $data['mimirTestEnabled'] = app(MimirTestMode::class)->enabled();
+            $data['mimirTestRecordings'] = MimirStream::query()->whereNotNull('test_status')->latest('id')->limit(10)->get();
+        }
+
+        $view = view('operator.workspace', $data);
+
+        if ($section === 'events' && $request->header('X-Events-Refresh') === 'true') {
+            return $view->fragment('events-list');
+        }
+
+        if ($section === 'clipers-combo' && $request->header('X-Clips-Refresh') === 'true') {
+            return $view->fragment('clips-list');
+        }
+
+        return $view;
     }
 
     /**
@@ -93,6 +109,9 @@ class OperatorWorkspaceController extends Controller
 
         return [
             'events' => $events,
+            'eventsVersion' => hash('sha256', $events->getCollection()
+                ->map(fn (Event $event): array => [$event->getAttributes(), $event->stream?->getAttributes()])
+                ->toJson().':'.$events->total()),
             'teams' => $teams,
             'filters' => $filters,
             'eventStreams' => Stream::query()
@@ -144,6 +163,9 @@ class OperatorWorkspaceController extends Controller
 
         return [
             'clips' => $clips,
+            'clipsVersion' => hash('sha256', $clips->getCollection()
+                ->map(fn (Clip $clip): array => [$clip->id, $clip->updated_at?->format('U.u')])
+                ->toJson().':'.$clips->total()),
             'requestedClip' => $requestedClip,
             'teams' => $teams,
             'types' => ClipType::cases(),

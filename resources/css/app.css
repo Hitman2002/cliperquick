@@ -316,8 +316,8 @@
     }
 
     .event-detail-video-frame {
-        min-height: 180px;
-        flex: 1 1 0;
+        min-height: 280px;
+        flex: 1 0 280px;
         aspect-ratio: auto;
     }
 
@@ -329,6 +329,19 @@
         min-height: 0;
         flex: 1;
         overflow-y: auto;
+    }
+}
+
+@media (min-width: 1024px) {
+    .clip-editor-media {
+        display: grid;
+        grid-template-rows: minmax(240px, 1fr) auto;
+        overflow-y: auto;
+    }
+
+    .clip-editor-media .clip-video-frame {
+        min-height: 240px;
+        aspect-ratio: auto;
     }
 }
 

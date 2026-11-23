@@ -26,8 +26,9 @@
         <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             @foreach ($clips as $clip)
                 @php
-                    $archived = $clip->video_path && str_starts_with($clip->video_path, 'approved-clips/');
-                    $storedVideoExists = ! $clip->video_path || ($archived
+                    $remoteFinal = app(\App\Services\FinalHighlightStorage::class)->isRemotePath($clip->video_path);
+                    $archived = $clip->video_path && (str_starts_with($clip->video_path, 'approved-clips/') || $remoteFinal);
+                    $storedVideoExists = $remoteFinal || ! $clip->video_path || ($archived
                         ? \Illuminate\Support\Facades\Storage::disk('local')->exists($clip->video_path)
                         : \Illuminate\Support\Facades\Storage::disk('public')->exists($clip->video_path));
                     $archivedHls = $archived && str_ends_with($clip->video_path, '.m3u8');

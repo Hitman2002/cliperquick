@@ -1,14 +1,19 @@
-const selects = document.querySelectorAll('#operator-shell select:not([multiple])');
 let openSelect = null;
+let nextSelectIndex = 0;
+const initializedSelects = new WeakSet();
 
-selects.forEach((select, selectIndex) => {
+const initializeSelect = (select) => {
+    if (initializedSelects.has(select)) return;
+    initializedSelects.add(select);
+    const listeners = new AbortController();
+    const signal = listeners.signal;
     const trigger = document.createElement('button');
     const label = document.createElement('span');
     const arrow = document.createElement('span');
     const menu = document.createElement('div');
     const search = document.createElement('input');
     const optionsList = document.createElement('div');
-    const menuId = `operator-select-menu-${selectIndex}`;
+    const menuId = `operator-select-menu-${nextSelectIndex++}`;
     let visibleOptions = [];
     let activeIndex = -1;
 
@@ -165,14 +170,27 @@ selects.forEach((select, selectIndex) => {
         open();
         trigger.focus();
     });
-    new MutationObserver(sync).observe(select, { attributes: true, childList: true, subtree: true });
+    const observer = new MutationObserver(sync);
+    observer.observe(select, { attributes: true, childList: true, subtree: true });
     select.closest('dialog')?.addEventListener('close', close);
     document.addEventListener('pointerdown', event => {
         if (!menu.hidden && !menu.contains(event.target) && !trigger.contains(event.target)) close();
-    });
-    window.addEventListener('resize', () => { if (!menu.hidden) position(); });
+    }, { signal });
+    window.addEventListener('resize', () => { if (!menu.hidden) position(); }, { signal });
     window.addEventListener('scroll', event => {
         if (!menu.hidden && !menu.contains(event.target)) close();
-    }, true);
+    }, { capture: true, signal });
+    select.addEventListener('operator-select-destroy', () => {
+        close();
+        listeners.abort();
+        observer.disconnect();
+        menu.remove();
+    }, { once: true });
     sync();
-});
+};
+
+export function initializeOperatorSelects(root) {
+    root.querySelectorAll('select:not([multiple])').forEach((select) => {
+        if (select.closest('#operator-shell')) initializeSelect(select);
+    });
+}
