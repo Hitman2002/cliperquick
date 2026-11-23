@@ -31,6 +31,9 @@
 /storage/*.key
 /storage/pail
 /vendor
+/artifacts/
+/outputs/
+/psg-bar-through-clip-683-fade-0p7.mp4
 _ide_helper.php
 Homestead.json
 Homestead.yaml
