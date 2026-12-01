@@ -59,6 +59,7 @@ return [
         'segment_hosts' => array_filter(array_map('trim', explode(',', env('MIMIR_SEGMENT_HOSTS', 'highlights-arena-nippy.b-cdn.net')))),
         'mp4_hosts' => array_values(array_filter(array_map(fn (string $host): string => strtolower(trim($host)), explode(',', env('MIMIR_MP4_HOSTS', 'highlights-arena-nippy.b-cdn.net,img-mimir-general-media-location-002.s3.eu-west-1.amazonaws.com,mb10-mimir-prods-generated-media.s3.eu-west-1.amazonaws.com'))))),
         'processed_url' => env('MIMIR_PROCESSED_URL'),
+        'approval_logging_enabled' => env('MIMIR_APPROVAL_LOG_ENABLED', false),
         'verify_ssl' => env('MIMIR_VERIFY_SSL', true),
     ],
 
