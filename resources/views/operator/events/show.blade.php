@@ -75,7 +75,7 @@
                             <p data-match-notice role="status" hidden class="mt-2 text-xs text-amber-200"></p>
                         </div>
                     <div class="fine-cut relative rounded-xl border border-white/10 bg-[#171120] px-4 py-4 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_0_24px_rgba(137,57,204,0.1)]">
-                        <div class="mb-3 flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1">
+                        <div class="relative mb-4 flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1" style="top: 10px">
                             <div role="group" aria-label="Veličina prikaza" class="inline-flex shrink-0 rounded-md border border-white/15 bg-[#0b172b] p-0.5"><button data-fine-zoom="30" type="button" aria-pressed="false" class="rounded px-1.5 py-1 font-mono text-[10px] text-[#b8cbe8] hover:text-white aria-pressed:bg-[#315fae] aria-pressed:text-white">30s</button><button data-fine-zoom="60" type="button" aria-pressed="true" class="rounded px-1.5 py-1 font-mono text-[10px] text-[#b8cbe8] hover:text-white aria-pressed:bg-[#315fae] aria-pressed:text-white">60s</button><button data-fine-zoom="120" type="button" aria-pressed="false" class="rounded px-1.5 py-1 font-mono text-[10px] text-[#b8cbe8] hover:text-white aria-pressed:bg-[#315fae] aria-pressed:text-white">120s</button></div>
                             <div class="mx-auto flex shrink-0 scale-[1.05] items-center justify-center gap-2.5">
                                 <button data-mark-in type="button" aria-label="Postavi početak reza na trenutni kadar" title="Postavi početak reza (Q)" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#594676] bg-[#241b35] px-2 py-1.5 font-mono text-[10px] font-semibold tabular-nums text-[#d5ff62] transition hover:border-[#c8ff45] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c8ff45]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" class="h-3.5 w-3.5"><path d="M5 21V4m0 0c3-2 5 2 8 0s5-1 6-1v10c-2 0-4-1-6 1s-5-2-8 0"/></svg><span class="text-[#a8bdd9]">(IN)</span><span data-fine-cut-in-label>--:--</span></button>
@@ -87,7 +87,7 @@
                             </div>
                             <span data-fine-window-label class="shrink-0 rounded-lg border border-[#594676] bg-[#241b35] px-2 py-1 font-mono text-[10px] font-semibold tabular-nums text-[#d5ff62]">--:-- – --:--</span>
                         </div>
-                        <div data-fine-ruler class="relative mb-1 h-5 font-mono text-[10px] tabular-nums text-[#a8bdd9]"></div>
+                        <div data-fine-ruler class="pointer-events-none relative z-10 h-0 font-mono text-[10px] tabular-nums text-[#a8bdd9]"></div>
                         <div data-fine-track class="relative h-[74px] touch-none cursor-crosshair rounded-md bg-[#0b172b]" aria-label="Precizna vremenska linija reza">
                             <div data-fine-grid class="pointer-events-none absolute inset-0 z-[2]"></div>
                             <div class="pointer-events-none absolute inset-x-0 top-[19px] h-9 rounded border border-white/10 bg-[#233956] shadow-[inset_0_1px_3px_rgba(0,0,0,0.4)]"></div>
