@@ -70,7 +70,7 @@ class StreamcutCallbackController extends Controller
             'match.sportEventId' => ['nullable', 'string', 'max:255'],
             'stage' => ['required_if:event,job.stage,job.done,job.failed', 'nullable', 'string'],
             'status' => ['required_if:event,job.done,job.failed', 'nullable', 'string'],
-            'highlights' => ['required_if:event,highlights.provisional,highlights.final,job.done', 'array'],
+            'highlights' => ['present_if:event,highlights.provisional,highlights.final,job.done', 'array'],
             'highlights.*' => ['required', 'array'],
             'highlights.*.id' => ['required', 'string', 'max:2048'],
             'highlights.*.groupId' => ['required', 'string', 'max:255'],

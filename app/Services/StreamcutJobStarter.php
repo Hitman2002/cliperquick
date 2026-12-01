@@ -57,7 +57,8 @@ class StreamcutJobStarter
             $response = $client->post($endpoint, $payload);
 
             if ($response->status() === 400
-                && str_contains((string) $response->json('error'), 'is not a stream name')
+                && (str_contains((string) $response->json('error'), 'is not a stream name')
+                    || str_contains((string) $response->json('error'), 'is not an SRT link to this engine'))
                 && filled($event->streamcut_source_path)) {
                 $payload['sources'][0]['stream'] = $event->streamcut_source_path;
                 $response = $client->post($endpoint, $payload);

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Clip;
+use Illuminate\Support\Str;
 
 class ClipTagBuilder
 {
@@ -71,7 +72,7 @@ class ClipTagBuilder
 
         if (filled($playerName) && is_numeric($clubId)) {
             $records = $this->sportsData->clubPlayerRecords((int) $clubId);
-            $record = collect($records ?? [])->first(fn (array $entry) => $entry['name'] === $playerName);
+            $record = $this->matchPlayer($records ?? [], $playerName);
             $profile = is_numeric($record['id'] ?? null) ? $this->sportsData->player((int) $record['id']) : null;
 
             if (is_array($profile)) {
@@ -94,6 +95,35 @@ class ClipTagBuilder
         }
 
         return $tags;
+    }
+
+    private function matchPlayer(array $records, string $name): ?array
+    {
+        $exact = collect($records)->first(fn (array $entry) => $entry['name'] === $name);
+        if ($exact || ! str_contains($name, ',')) {
+            return $exact;
+        }
+
+        [$surname, $given] = array_map('trim', explode(',', $name, 2));
+        $normalize = fn (string $value): string => strtolower(trim(Str::ascii($value)));
+        $surname = $normalize($surname);
+        $given = $normalize($given);
+        if ($surname === '' || $given === '') {
+            return null;
+        }
+
+        $matches = collect($records)->filter(function (array $entry) use ($normalize, $surname, $given): bool {
+            $parts = preg_split('/\s+/', $normalize($entry['name']));
+            if (count($parts) < 2) {
+                return false;
+            }
+            $last = array_pop($parts);
+            $first = rtrim($parts[0], '.');
+
+            return $last === $surname && $first !== '' && $first[0] === $given[0];
+        });
+
+        return $matches->count() === 1 ? $matches->first() : null;
     }
 
     /**

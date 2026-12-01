@@ -373,7 +373,10 @@ if (editor && form) {
             const result = await response.json();
             if (!response.ok) throw new Error(Object.values(result.errors || {}).flat()[0] || result.message || 'Kickoff nije poslat.');
 
-            kickoffStatus.textContent = `${period}. poluvreme · ${format(result.sec)} strima · ${frameUtc.slice(11, 19)} UTC`;
+            const sentTime = result.sec === undefined
+                ? `${(result.utc || frameUtc).slice(11, 19)} UTC`
+                : `${format(result.sec)} strima · ${frameUtc.slice(11, 19)} UTC`;
+            kickoffStatus.textContent = `${period}. poluvreme · ${sentTime}`;
             if (period === 1) {
                 kickoffButton.dataset.period = '2';
                 kickoffButton.setAttribute('aria-label', 'Pošalji kickoff drugog poluvremena');
