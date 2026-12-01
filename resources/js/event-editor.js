@@ -376,10 +376,12 @@ if (editor && form) {
             kickoffStatus.textContent = `${period}. poluvreme · ${format(result.sec)} strima · ${frameUtc.slice(11, 19)} UTC`;
             if (period === 1) {
                 kickoffButton.dataset.period = '2';
-                kickoffButton.textContent = 'Kickoff · 2. poluvreme';
+                kickoffButton.setAttribute('aria-label', 'Pošalji kickoff drugog poluvremena');
+                kickoffButton.title = 'Pošalji kickoff drugog poluvremena';
                 kickoffButton.disabled = false;
             } else {
-                kickoffButton.textContent = 'Kickoff poslat';
+                kickoffButton.setAttribute('aria-label', 'Oba kickoffa su poslata');
+                kickoffButton.title = 'Oba kickoffa su poslata';
             }
         } catch (error) {
             kickoffStatus.textContent = error.message;

@@ -107,13 +107,13 @@ class StreamcutKickoffTest extends TestCase
 
         $this->actingAs($operator)->get(route('operator.events.show', $event))
             ->assertOk()
-            ->assertSee('Kickoff · 1. poluvreme')
+            ->assertSee('ZERO')
             ->assertSee('data-period="1"', false);
 
         $event->update(['streamcut_kickoff_1_sec' => 300.125]);
         $this->get(route('operator.events.show', $event))
             ->assertOk()
-            ->assertSee('Kickoff · 2. poluvreme')
+            ->assertSee('Pošalji kickoff drugog poluvremena')
             ->assertSee('data-period="2"', false);
     }
 
