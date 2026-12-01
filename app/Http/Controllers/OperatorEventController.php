@@ -12,6 +12,7 @@ use App\Models\Event;
 use App\Models\MimirStream;
 use App\Models\Stream;
 use App\Services\ClipArchiveService;
+use App\Services\EventLiveScore;
 use App\Services\FinalHighlightStorage;
 use App\Services\FinishClipReplacement;
 use App\Services\MimirApprovalLogger;
@@ -239,7 +240,7 @@ class OperatorEventController extends Controller
         return is_string($name) && filled(trim($name)) ? trim($name) : null;
     }
 
-    public function show(Event $event): View
+    public function show(Event $event, EventLiveScore $liveScore): View
     {
         $event->load(['stream', 'streamcutStream']);
         $sections = OperatorWorkspaceController::sections();
@@ -255,6 +256,7 @@ class OperatorEventController extends Controller
             ->mainReplayOrManual()
             ->with(['event', 'streamcutHighlight'])
             ->orderBy('occurred_at')
+            ->orderBy('id')
             ->get();
 
         return view('operator.events.show', [
@@ -262,6 +264,7 @@ class OperatorEventController extends Controller
             'approvedClips' => $approvedClips,
             'pendingCount' => $pendingCount,
             'timelineClips' => $timelineClips,
+            'liveScore' => $liveScore->fromClips($event, $timelineClips),
             'clipTypes' => ClipType::operatorTypes($event->sport),
             'eventStreams' => Stream::query()->where('user_id', auth()->id())->orderBy('name')->get(['id', 'name', 'protocol', 'url']),
             'receivedMp4s' => auth()->user()->allowed_event_id === null
@@ -272,6 +275,12 @@ class OperatorEventController extends Controller
             'sections' => $sections,
             'current' => $sections['events'],
         ]);
+    }
+
+    public function liveScore(Event $event, EventLiveScore $liveScore): JsonResponse
+    {
+        return response()->json($liveScore->forEvent($event))
+            ->header('Cache-Control', 'no-store');
     }
 
     public function recording(Event $event): BinaryFileResponse

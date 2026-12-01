@@ -117,7 +117,7 @@
             <h1 class="flex min-w-0 items-center gap-2 text-xs font-bold">
                 <span class="min-w-0 truncate text-right" title="{{ $event->home_team }}">{{ $event->home_team }}</span>
                 @if ($event->homeClubLogoUrl())<img src="{{ $event->homeClubLogoUrl() }}" alt="" class="size-11 shrink-0 object-contain">@endif
-                <span class="shrink-0 text-base font-normal text-[#a99abb]" aria-hidden="true">—</span>
+                <span data-event-live-score data-url="{{ route('operator.events.live-score', $event) }}" class="shrink-0 rounded-md border border-white/15 bg-white/5 px-2 py-1 font-mono text-sm font-bold tabular-nums text-[#d5ff62]" aria-label="Rezultat" aria-live="polite">{{ $liveScore['home'] }}:{{ $liveScore['away'] }}</span>
                 @if ($event->awayClubLogoUrl())<img src="{{ $event->awayClubLogoUrl() }}" alt="" class="size-11 shrink-0 object-contain">@endif
                 <span class="min-w-0 truncate" title="{{ $event->away_team }}">{{ $event->away_team }}</span>
             </h1>
@@ -322,4 +322,5 @@
     </div>
 </div>
 @include('operator.events._create', ['editingEvent' => $event])
+<script defer src="{{ asset('js/event-live-score.js') }}"></script>
 @endsection

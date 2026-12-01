@@ -47,6 +47,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/operator/events/{event}', [OperatorEventController::class, 'show'])
             ->middleware('role:operator')
             ->name('operator.events.show');
+        Route::get('/operator/events/{event}/live-score', [OperatorEventController::class, 'liveScore'])
+            ->middleware(['role:operator', 'throttle:30,1'])
+            ->name('operator.events.live-score');
         Route::get('/operator/events/{event}/recording.mp4', [OperatorEventController::class, 'recording'])
             ->middleware('role:operator')
             ->name('operator.events.recording');
