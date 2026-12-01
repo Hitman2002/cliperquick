@@ -30,6 +30,8 @@ if (editor && form) {
     const matchNotice = editor.querySelector('[data-match-notice]');
     const kickoffButton = editor.querySelector('[data-send-kickoff]');
     const kickoffStatus = editor.querySelector('[data-kickoff-status]');
+    const scoreboardSyncButton = editor.querySelector('[data-scoreboard-sync]');
+    const scoreboardSyncStatus = editor.querySelector('[data-scoreboard-sync-status]');
     const archiveDialog = editor.querySelector('[data-archived-clip-dialog]');
     const archiveVideo = editor.querySelector('[data-archived-clip-video]');
     const markers = [...editor.querySelectorAll('[data-match-marker]')];
@@ -45,6 +47,7 @@ if (editor && form) {
     const preciseInputs = { in: form.querySelector('[data-cut-in-milliseconds-input]'), out: form.querySelector('[data-cut-out-milliseconds-input]') };
     const preciseEndEpoch = form.querySelector('[data-cut-end-epoch-milliseconds-input]');
     const occurredAt = form.querySelector('[data-occurred-at-input]');
+    const syncedMinuteInput = form.querySelector('[data-synced-minute-input]');
     const replaceClipInput = form.querySelector('[data-replace-clip-input]');
     const pivotInput = form.querySelector('[data-pivot-input]');
     const submit = form.querySelector('[data-submit-cut]');
@@ -60,6 +63,7 @@ if (editor && form) {
     const editMethod = form.querySelector('[data-edit-method]');
     const editDecision = form.querySelector('[data-edit-decision]');
     const streamMinute = form.querySelector('[data-manual-stream-minute]');
+    const scoreboardMinute = form.querySelector('[data-scoreboard-minute]');
     const teamSelect = form.querySelector('[data-manual-team]');
     const playerCombobox = form.querySelector('[data-manual-player-combobox]');
     const playerInput = form.querySelector('[data-manual-player]');
@@ -200,6 +204,10 @@ if (editor && form) {
     let archivedHls = null;
     let autoplayAttempted = false;
     let anchor = null;
+    let synchronizingScoreboard = false;
+    let scoreboardSync = editor.dataset.scoreboardSyncUtc && editor.dataset.scoreboardSyncSeconds !== ''
+        ? { epoch: Date.parse(editor.dataset.scoreboardSyncUtc), seconds: Number(editor.dataset.scoreboardSyncSeconds) }
+        : null;
     let fineCenter = null;
     let fineSpan = 60;
     let dragging = null;
@@ -245,6 +253,13 @@ if (editor && form) {
         : anchor
         ? anchor.epoch + (media - anchor.media) * 1000
         : Date.now() - Math.max(0, (seekWindow()?.end ?? media) - media) * 1000;
+    const scoreboardTime = (media) => {
+        if (!scoreboardSync || sourceKind !== 'hls' || !anchor || !Number.isFinite(scoreboardSync.epoch)) return null;
+        const elapsed = (epoch(media) - scoreboardSync.epoch) / 1000;
+        const seconds = scoreboardSync.seconds + (editor.dataset.eventSport === 'basketball' ? -elapsed : elapsed);
+        const maximum = editor.dataset.eventSport === 'basketball' ? 20 * 60 : 130 * 60;
+        return seconds >= 0 && seconds <= maximum ? seconds : null;
+    };
     const usesStreamTime = () => sourceKind === 'hls' && sourceUrl.includes('/live-preview/');
     const matchTime = (media) => usesOffsetSource() ? sourceOffset + media
         : usesStreamTime() ? media
@@ -371,6 +386,54 @@ if (editor && form) {
             kickoffButton.disabled = false;
         }
     });
+    scoreboardSyncButton?.addEventListener('click', async () => {
+        rememberTime();
+        if (sourceKind !== 'hls' || !anchor || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth) {
+            scoreboardSyncStatus.textContent = 'Sačekajte da se učita kadar prenosa.';
+            return;
+        }
+
+        const frameUtc = new Date(epoch(video.currentTime)).toISOString();
+        const frame = (bottom) => new Promise((resolve, reject) => {
+            try {
+                const canvas = document.createElement('canvas');
+                const width = Math.round(video.videoWidth * (bottom ? 0.6 : 0.36));
+                const height = Math.round(video.videoHeight * (bottom ? 0.28 : 0.18));
+                const scale = Math.min(1, 1000 / width, 500 / height);
+                canvas.width = Math.round(width * scale);
+                canvas.height = Math.round(height * scale);
+                canvas.getContext('2d').drawImage(video, 0, bottom ? video.videoHeight - height : 0, width, height, 0, 0, canvas.width, canvas.height);
+                canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Kadar nije mogao da se pročita.')), 'image/jpeg', 0.85);
+            } catch {
+                reject(new Error('Pregledač ne dozvoljava čitanje ovog video izvora.'));
+            }
+        });
+
+        synchronizingScoreboard = true;
+        scoreboardSyncButton.disabled = true;
+        scoreboardSyncStatus.textContent = 'Očitavam semafor…';
+        try {
+            const body = new FormData();
+            body.set('frame_utc', frameUtc);
+            body.set('frame_top', await frame(false), 'top.jpg');
+            if (editor.dataset.eventSport === 'basketball') body.set('frame_bottom', await frame(true), 'bottom.jpg');
+            const response = await fetch(scoreboardSyncButton.dataset.url, {
+                method: 'POST',
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': scoreboardSyncButton.dataset.csrf },
+                body,
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(Object.values(result.errors || {}).flat()[0] || result.message || 'Sinhronizacija nije uspela.');
+            scoreboardSync = { epoch: Date.parse(result.frame_utc), seconds: result.seconds };
+            scoreboardSyncStatus.textContent = `Sinhronizovano na ${result.clock}`;
+            render();
+        } catch (error) {
+            scoreboardSyncStatus.textContent = error.message || 'Sinhronizacija nije uspela.';
+        } finally {
+            synchronizingScoreboard = false;
+            scoreboardSyncButton.disabled = false;
+        }
+    });
     const cut = (kind) => preciseInputs[kind].value !== ''
         ? Number(preciseInputs[kind].value) / 1000
         : inputs[kind].value === '' ? null : Number(inputs[kind].value);
@@ -393,6 +456,10 @@ if (editor && form) {
         matchStepButtons.forEach(button => { button.disabled = !canPlayMatch; });
         streamMinute.textContent = video.readyState >= HTMLMediaElement.HAVE_METADATA && window && window.end > window.start
             ? formatPosition((usesOffsetSource() ? sourceOffset : 0) + video.currentTime) : '—';
+        const currentScoreboardTime = scoreboardTime(video.currentTime);
+        scoreboardMinute.textContent = video.readyState >= HTMLMediaElement.HAVE_METADATA && window && window.end > window.start && currentScoreboardTime !== null
+            ? formatPosition(currentScoreboardTime) : '—';
+        scoreboardSyncButton.disabled = synchronizingScoreboard || sourceKind !== 'hls' || !canPlayMatch;
         if (!window || window.end <= window.start) return;
         status.textContent = sourceKind === 'context' ? 'Sačuvani originalni prenos je povezan.'
             : sourceKind === 'mp4' ? 'MP4 snimak je povezan.'
@@ -1569,6 +1636,9 @@ if (editor && form) {
         if (submit.disabled || !occurredAt.value || savingRequest) return;
         const outTime = cut('out');
         savingRequest = true;
+        const clipClock = cut('in') === null ? null : scoreboardTime(cut('in'));
+        syncedMinuteInput.value = editor.dataset.eventSport === 'football' && clipClock !== null
+            ? String(Math.floor(clipClock / 60)) : '';
         const body = new FormData(form);
         render();
         try {

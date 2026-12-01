@@ -45,6 +45,10 @@ use Illuminate\Support\Facades\Storage;
     'streamcut_start_error',
     'streamcut_kickoff_1_sec',
     'streamcut_kickoff_2_sec',
+    'streamcut_kickoff_1_utc',
+    'streamcut_kickoff_2_utc',
+    'scoreboard_sync_frame_utc',
+    'scoreboard_sync_seconds',
     'fine_cut_before_seconds',
     'fine_cut_after_seconds',
 ])]
@@ -73,6 +77,8 @@ class Event extends Model
             'streamcut_start_attempted_at' => 'datetime',
             'streamcut_kickoff_1_sec' => 'decimal:3',
             'streamcut_kickoff_2_sec' => 'decimal:3',
+            'scoreboard_sync_frame_utc' => 'datetime',
+            'scoreboard_sync_seconds' => 'integer',
         ];
     }
 

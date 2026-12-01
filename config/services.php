@@ -49,6 +49,11 @@ return [
         'preview_base_url' => env('STREAMCUT_PREVIEW_BASE_URL', 'http://127.0.0.1:8000/live-preview'),
     ],
 
+    'scoreboard_ocr' => [
+        'python' => env('SCOREBOARD_OCR_PYTHON', '/opt/cliperquick-ocr/venv/bin/python'),
+        'models' => env('SCOREBOARD_OCR_MODELS', '/opt/cliperquick-ocr/models'),
+    ],
+
     'mimir' => [
         'api_key' => env('MIMIR_API_KEY'),
         'segment_hosts' => array_filter(array_map('trim', explode(',', env('MIMIR_SEGMENT_HOSTS', 'highlights-arena-nippy.b-cdn.net')))),

@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MimirTestModeController;
 use App\Http\Controllers\OperatorClipController;
 use App\Http\Controllers\OperatorEventController;
+use App\Http\Controllers\ScoreboardSyncController;
 use App\Http\Controllers\OperatorStorageController;
 use App\Http\Controllers\OperatorStreamController;
 use App\Http\Controllers\OperatorWorkspaceController;
@@ -58,6 +59,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/operator/events/{event}/streamcut-kickoff', StreamcutKickoffController::class)
             ->middleware('role:operator')
             ->name('operator.events.streamcut-kickoff');
+        Route::post('/operator/events/{event}/scoreboard-sync', ScoreboardSyncController::class)
+            ->middleware(['role:operator', 'throttle:10,1'])
+            ->name('operator.events.scoreboard-sync');
         Route::post('/operator/events/{event}/clips', [OperatorEventController::class, 'storeClip'])
             ->middleware('role:operator')
             ->name('operator.events.clips.store');
