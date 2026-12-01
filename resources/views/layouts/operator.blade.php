@@ -22,7 +22,7 @@
         <aside class="relative z-20 flex flex-col border-r border-white/5 bg-[#0b0613]/85 text-white md:sticky md:top-0 md:h-screen md:min-h-[620px]" aria-label="Operator meni">
             <div class="sidebar-brand-row flex items-center justify-between gap-1 px-5 py-5 md:py-4">
                 <button id="sidebar-toggle" type="button" class="sidebar-brand flex min-w-0 items-center gap-2 rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d5ff62]" aria-label="Skupi meni" aria-expanded="true" aria-controls="operator-navigation" title="Skupi meni">
-                    <img src="{{ asset('cliperquick-logo-transparent.png') }}" alt="CliperQuick" class="sidebar-label h-10 w-36 object-cover object-center">
+                    <img src="{{ asset('cliperquick-logo-speed-lines.png') }}" alt="CliperQuick" class="sidebar-label h-10 w-36 object-cover object-center">
                     <span class="sidebar-collapsed-logo hidden h-9 w-9 items-center justify-center rounded-xl bg-[#d5ff62] text-base font-black italic text-[#171321]">C</span>
                 </button>
                 <span class="sidebar-mobile-role rounded-full border border-white/15 px-2 py-1 text-[10px] font-semibold uppercase tracking-widest text-[#b6adc4] md:hidden">Operator</span>

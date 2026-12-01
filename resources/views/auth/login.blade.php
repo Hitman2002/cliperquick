@@ -23,7 +23,7 @@
             <div class="relative w-full max-w-[430px]">
                 <div class="mb-6 flex flex-col items-center gap-4 text-center lg:mb-9">
                     <div class="relative h-12 w-52 overflow-hidden sm:h-14 sm:w-60">
-                        <img src="{{ asset('cliperquick-logo-transparent.png') }}" alt="CliperQuick" class="h-full w-full object-cover object-center">
+                        <img src="{{ asset('cliperquick-logo-speed-lines.png') }}" alt="CliperQuick" class="h-full w-full object-cover object-center">
                     </div>
                     <div><h2 class="text-4xl font-black italic leading-tight tracking-[-.055em] sm:text-5xl">Prijavite se</h2><p class="mt-2 text-sm text-[#bbb5c7]">Unesite svoje podatke za pristup nalogu.</p></div>
                 </div>
