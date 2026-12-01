@@ -89,6 +89,14 @@ class Clip extends Model
         return $this->hasOne(StreamcutHighlight::class);
     }
 
+    #[Scope]
+    protected function visibleTo(Builder $query, User $user): void
+    {
+        if ($user->allowed_event_id !== null) {
+            $query->where('event_id', $user->allowed_event_id);
+        }
+    }
+
     /** @return array<int, string> */
     public function reviewTeamNames(): array
     {

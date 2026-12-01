@@ -264,8 +264,10 @@ class OperatorEventController extends Controller
             'timelineClips' => $timelineClips,
             'clipTypes' => ClipType::operatorTypes($event->sport),
             'eventStreams' => Stream::query()->where('user_id', auth()->id())->orderBy('name')->get(['id', 'name', 'protocol', 'url']),
-            'receivedMp4s' => MimirStream::query()->whereNotNull('url')->where('url', 'like', '%.mp4%')->latest('id')->limit(30)->get(['mimir_id', 'url']),
-            'receivedHls' => MimirStream::query()->whereNotNull('playlist_url')->latest('id')->limit(30)->get(['mimir_id', 'playlist_url']),
+            'receivedMp4s' => auth()->user()->allowed_event_id === null
+                ? MimirStream::query()->whereNotNull('url')->where('url', 'like', '%.mp4%')->latest('id')->limit(30)->get(['mimir_id', 'url']) : collect(),
+            'receivedHls' => auth()->user()->allowed_event_id === null
+                ? MimirStream::query()->whereNotNull('playlist_url')->latest('id')->limit(30)->get(['mimir_id', 'playlist_url']) : collect(),
             'section' => 'events',
             'sections' => $sections,
             'current' => $sections['events'],

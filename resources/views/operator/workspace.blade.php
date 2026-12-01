@@ -3,11 +3,15 @@
 @section('content')
     @switch($section)
         @case('events')
+            @if (auth()->user()->allowed_event_id === null)
             <div class="mb-4 flex justify-end">
                 <button type="button" data-open-modal="create-event-modal" class="inline-flex items-center gap-2 rounded-xl bg-[#d5ff62] px-5 py-2.5 text-sm font-bold text-[#171321] shadow-[0_6px_22px_rgba(213,255,98,0.16)] transition hover:bg-[#e2ff91] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d5ff62] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0515]"><span aria-hidden="true" class="text-lg leading-none">+</span> Kreiraj event</button>
             </div>
+            @endif
             @include('operator.events._filters')
+            @if (auth()->user()->allowed_event_id === null)
             @include('operator.events._create')
+            @endif
 
             @fragment('events-list')
                 @include('operator.events._list')

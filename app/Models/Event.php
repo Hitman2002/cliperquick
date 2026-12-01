@@ -140,6 +140,14 @@ class Event extends Model
         }
     }
 
+    #[Scope]
+    protected function visibleTo(Builder $query, User $user): void
+    {
+        if ($user->allowed_event_id !== null) {
+            $query->whereKey($user->allowed_event_id);
+        }
+    }
+
     public function hasFinalScore(): bool
     {
         return $this->status === EventStatus::Finished || $this->status === EventStatus::Live;

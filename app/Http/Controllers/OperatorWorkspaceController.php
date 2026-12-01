@@ -68,7 +68,7 @@ class OperatorWorkspaceController extends Controller
      */
     public static function sections(): array
     {
-        return [
+        $sections = [
             'events' => ['title' => 'Events', 'description' => 'Pregled i organizacija događaja.'],
             'clipers-combo' => ['title' => 'ClipersCombo', 'description' => 'Highlight klipovi spremni za obradu.'],
             'storage-box' => ['title' => 'Storage Box', 'description' => 'Odobreni klipovi po događajima.'],
@@ -76,6 +76,12 @@ class OperatorWorkspaceController extends Controller
             'profile' => ['title' => 'Profile', 'description' => 'Podaci o vašem nalogu.'],
             'settings' => ['title' => 'Settings', 'description' => 'Podešavanja vašeg radnog prostora.'],
         ];
+
+        if (auth()->user()?->allowed_event_id !== null) {
+            unset($sections['settings']);
+        }
+
+        return $sections;
     }
 
     /**
@@ -91,6 +97,7 @@ class OperatorWorkspaceController extends Controller
         ];
 
         $events = Event::query()
+            ->visibleTo($request->user())
             ->with('stream')
             ->forTeam($filters['team'])
             ->kickingOffBetween($filters['from'], $filters['to'])
@@ -101,9 +108,10 @@ class OperatorWorkspaceController extends Controller
             ->withQueryString();
 
         $teams = Event::query()
+            ->visibleTo($request->user())
             ->select('home_team as team')
             ->distinct()
-            ->union(Event::query()->select('away_team as team')->distinct())
+            ->union(Event::query()->visibleTo($request->user())->select('away_team as team')->distinct())
             ->orderBy('team')
             ->pluck('team');
 
@@ -118,8 +126,10 @@ class OperatorWorkspaceController extends Controller
                 ->where('user_id', $request->user()->id)
                 ->orderBy('name')
                 ->get(['id', 'name', 'protocol', 'url']),
-            'receivedMp4s' => MimirStream::query()->whereNotNull('url')->where('url', 'like', '%.mp4%')->latest('id')->limit(30)->get(['mimir_id', 'url']),
-            'receivedHls' => MimirStream::query()->whereNotNull('playlist_url')->latest('id')->limit(30)->get(['mimir_id', 'playlist_url']),
+            'receivedMp4s' => $request->user()->allowed_event_id === null
+                ? MimirStream::query()->whereNotNull('url')->where('url', 'like', '%.mp4%')->latest('id')->limit(30)->get(['mimir_id', 'url']) : collect(),
+            'receivedHls' => $request->user()->allowed_event_id === null
+                ? MimirStream::query()->whereNotNull('playlist_url')->latest('id')->limit(30)->get(['mimir_id', 'playlist_url']) : collect(),
         ];
     }
 
@@ -136,6 +146,7 @@ class OperatorWorkspaceController extends Controller
         ];
 
         $clips = Clip::query()
+            ->visibleTo($request->user())
             ->with(['event', 'streamcutHighlight'])
             ->mainReplayOrManual()
             ->where('status', ClipStatus::Pending)
@@ -149,6 +160,7 @@ class OperatorWorkspaceController extends Controller
             ->withQueryString();
 
         $teams = Clip::query()
+            ->visibleTo($request->user())
             ->mainReplayOrManual()
             ->where('status', ClipStatus::Pending)
             ->whereNotNull('team_name')
@@ -158,7 +170,7 @@ class OperatorWorkspaceController extends Controller
 
         $requestedClipId = $request->query('clip') ?? old('clip_modal_id') ?? session('open_clip_modal');
         $requestedClip = filled($requestedClipId)
-            ? Clip::query()->with('event')->mainReplayOrManual()->where('status', ClipStatus::Pending)->find((int) $requestedClipId)
+            ? Clip::query()->visibleTo($request->user())->with('event')->mainReplayOrManual()->where('status', ClipStatus::Pending)->find((int) $requestedClipId)
             : null;
 
         return [
@@ -185,6 +197,7 @@ class OperatorWorkspaceController extends Controller
 
         $approved = fn ($query) => $query->where('status', ClipStatus::Approved)->mainReplayOrManual();
         $events = Event::query()
+            ->visibleTo($request->user())
             ->whereHas('clips', $approved)
             ->withCount(['clips as approved_clips_count' => $approved])
             ->forTeam($filters['team'])
@@ -195,8 +208,8 @@ class OperatorWorkspaceController extends Controller
             ->paginate(12)
             ->withQueryString();
 
-        $teams = Event::query()->whereHas('clips', $approved)->select('home_team as team')
-            ->union(Event::query()->whereHas('clips', $approved)->select('away_team as team'))
+        $teams = Event::query()->visibleTo($request->user())->whereHas('clips', $approved)->select('home_team as team')
+            ->union(Event::query()->visibleTo($request->user())->whereHas('clips', $approved)->select('away_team as team'))
             ->orderBy('team')->pluck('team');
 
         return compact('events', 'teams', 'filters');
