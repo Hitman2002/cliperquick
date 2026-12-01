@@ -7,6 +7,7 @@ use App\Models\Clip;
 use App\Models\Event;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class OperatorEventAccessTest extends TestCase
@@ -15,6 +16,8 @@ class OperatorEventAccessTest extends TestCase
 
     public function test_restricted_operator_only_sees_assigned_event_and_its_clips_in_workspaces(): void
     {
+        Http::fake();
+
         $assignedEvent = Event::factory()->create(['home_team' => 'Paris Saint Germain', 'away_team' => 'Barcelona']);
         $otherEvent = Event::factory()->create(['home_team' => 'Old Home', 'away_team' => 'Old Away']);
         $operator = User::factory()->create(['role' => 'operator', 'allowed_event_id' => $assignedEvent->id]);
@@ -41,6 +44,8 @@ class OperatorEventAccessTest extends TestCase
 
     public function test_restricted_operator_cannot_open_another_event_or_clip_directly(): void
     {
+        Http::fake();
+
         $assignedEvent = Event::factory()->create();
         $otherEvent = Event::factory()->create();
         $otherClip = Clip::factory()->for($otherEvent)->create(['status' => ClipStatus::Pending]);
@@ -69,6 +74,8 @@ class OperatorEventAccessTest extends TestCase
 
     public function test_unrestricted_operator_can_still_see_all_events(): void
     {
+        Http::fake();
+
         $firstEvent = Event::factory()->create();
         $secondEvent = Event::factory()->create();
         $operator = User::factory()->create(['role' => 'operator']);
