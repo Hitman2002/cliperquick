@@ -622,11 +622,11 @@ if (editor && form) {
         editMethod.disabled = true;
         editDecision.disabled = true;
     };
-    const clearSelectedClip = () => {
+    const clearSelectedClip = (force = false) => {
         openClipRequest += 1;
         const openClipStatus = approvedClipsPanel?.querySelector('[data-open-clip-status]');
         if (openClipStatus) openClipStatus.hidden = true;
-        if (!visibleMarkerClipId && !selectedApprovedMarker && !editingClipId) return;
+        if (!force && !visibleMarkerClipId && !selectedApprovedMarker && !editingClipId) return;
         resetEditingClip();
         inputs.in.value = '';
         inputs.out.value = '';
@@ -638,6 +638,7 @@ if (editor && form) {
         occurredAt.value = '';
         selectedApprovedMarker = false;
         fineActive = false;
+        if (force) fineCenter = video.currentTime;
         showMatchMarker(null);
         render();
     };
@@ -1107,6 +1108,11 @@ if (editor && form) {
         if (event.code === 'Space' || event.key === ' ') {
             event.preventDefault();
             finePlayButton.click();
+            return;
+        }
+        if (key === 'f' && !savingRequest) {
+            event.preventDefault();
+            clearSelectedClip(true);
             return;
         }
         if (key === 'w') {
