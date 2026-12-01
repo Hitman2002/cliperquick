@@ -74,7 +74,7 @@
                             </div>
                             <p data-match-notice role="status" hidden class="mt-2 text-xs text-amber-200"></p>
                         </div>
-                    <div class="fine-cut relative rounded-xl border border-white/10 bg-[#171120] px-4 py-4 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_0_24px_rgba(137,57,204,0.1)]">
+                    <div class="fine-cut relative rounded-xl border border-white/10 bg-[#171120] px-4 py-4 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_0_24px_rgba(137,57,204,0.1)]" style="padding-top: 8px">
                         <div class="relative mb-4 flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1" style="top: 10px">
                             <div role="group" aria-label="Veličina prikaza" class="inline-flex shrink-0 rounded-md border border-white/15 bg-[#0b172b] p-0.5"><button data-fine-zoom="30" type="button" aria-pressed="false" class="rounded px-1.5 py-1 font-mono text-[10px] text-[#b8cbe8] hover:text-white aria-pressed:bg-[#315fae] aria-pressed:text-white">30s</button><button data-fine-zoom="60" type="button" aria-pressed="true" class="rounded px-1.5 py-1 font-mono text-[10px] text-[#b8cbe8] hover:text-white aria-pressed:bg-[#315fae] aria-pressed:text-white">60s</button><button data-fine-zoom="120" type="button" aria-pressed="false" class="rounded px-1.5 py-1 font-mono text-[10px] text-[#b8cbe8] hover:text-white aria-pressed:bg-[#315fae] aria-pressed:text-white">120s</button></div>
                             <div class="mx-auto flex shrink-0 scale-[1.05] items-center justify-center gap-2.5">
