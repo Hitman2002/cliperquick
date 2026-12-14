@@ -1,7 +1,7 @@
 @extends('layouts.operator')
 
 @section('content')
-    <div data-admin-live-monitoring class="mx-auto max-w-7xl pb-8 text-white">
+    <div data-admin-live-monitoring class="w-full pb-8 text-white">
         <div class="mb-7 flex flex-wrap items-start justify-between gap-4">
             <div>
                 <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#c8ff45]">Administracija / LiveMonitoring</p>
@@ -14,7 +14,7 @@
         @if (session('status'))<div role="status" class="mb-5 rounded-xl border border-[#c8ff45]/35 bg-[#c8ff45]/10 px-4 py-3 text-sm font-medium text-[#d5ff62]">{{ session('status') }}</div>@endif
         @if ($errors->any())<div role="alert" class="mb-5 rounded-xl border border-rose-400/35 bg-rose-400/10 px-4 py-3 text-sm text-rose-200">Dodela nije sačuvana: {{ $errors->first() }}</div>@endif
 
-        <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] xl:gap-5">
             <section aria-labelledby="event-list-heading" class="min-w-0 rounded-2xl border border-[#4d3d63] bg-[#120d1c]/95 p-5 shadow-[0_18px_48px_rgba(0,0,0,0.35)]">
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -26,7 +26,7 @@
                 <label class="mb-4 block text-xs font-semibold text-[#c5b7d8]">Pronađi event
                     <input data-event-search type="search" placeholder="Tim, takmičenje ili ID" class="mt-1 block w-full rounded-xl border border-[#514762] bg-[#211a2e] px-3 py-2.5 text-sm font-normal text-white outline-none placeholder:text-[#9e92ad] focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
                 </label>
-                <div class="grid max-h-[65vh] gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
+                <div class="grid max-h-[65vh] gap-3 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-3">
                     @forelse ($events as $event)
                         <button data-event-option data-event-id="{{ $event->id }}" data-event-name="{{ $event->home_team }} — {{ $event->away_team }}" data-search="{{ mb_strtolower($event->id.' '.$event->competition.' '.$event->home_team.' '.$event->away_team) }}" type="button" aria-pressed="false" class="min-w-0 touch-pan-y select-none rounded-xl border border-[#4d3d63] bg-[#21172d] p-4 text-left transition hover:border-[#c8ff45]/70 hover:bg-[#2a1d3b] focus-visible:outline-2 focus-visible:outline-[#c8ff45]">
                             <span class="flex items-start justify-between gap-2">
@@ -41,7 +41,7 @@
                             </span>
                         </button>
                     @empty
-                        <p class="rounded-xl border border-dashed border-[#514762] bg-[#140f21]/90 p-8 text-center text-sm text-[#bcb4ca] sm:col-span-2">Još nema eventa. Kreirajte ih u Events delu aplikacije.</p>
+                        <p class="rounded-xl border border-dashed border-[#514762] bg-[#140f21]/90 p-8 text-center text-sm text-[#bcb4ca] sm:col-span-2 xl:col-span-3">Još nema eventa. Kreirajte ih u Events delu aplikacije.</p>
                     @endforelse
                 </div>
                 <p data-search-empty hidden class="mt-4 text-sm text-[#bcb4ca]">Nema eventa koji odgovaraju pretrazi.</p>
@@ -50,25 +50,25 @@
             <aside aria-labelledby="manager-list-heading" class="rounded-2xl border border-[#4d3d63] bg-[#120d1c]/95 p-5 shadow-[0_18px_48px_rgba(0,0,0,0.35)] lg:self-start">
                 <h2 id="manager-list-heading" class="text-lg font-bold text-white">Live Manager nalozi</h2>
                 <p class="mt-1 text-xs text-[#bcb4ca]">Trenutna četiri eventa po nalogu.</p>
-                <div class="mt-4 space-y-3">
+                <ul class="mt-4 max-h-[65vh] divide-y divide-white/10 overflow-y-auto">
                     @forelse ($managers as $manager)
-                        <div class="rounded-xl border border-[#514762] bg-[#21172d] p-3">
+                        <li class="py-3 first:pt-0 last:pb-0">
                             <div class="flex items-center gap-3">
-                                <span class="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#c8ff45]/35 bg-[#c8ff45]/10 text-sm font-bold text-[#c8ff45]" aria-hidden="true">{{ mb_strtoupper(mb_substr($manager->name, 0, 1)) }}</span>
+                                <span class="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#c8ff45]/35 bg-[#c8ff45]/10 text-sm font-bold text-[#c8ff45]" aria-hidden="true">{{ mb_strtoupper(mb_substr($manager->name, 0, 1)) }}</span>
                                 <span class="min-w-0"><span class="block truncate text-sm font-bold text-white">{{ $manager->name }}</span><span class="block truncate text-xs text-[#bcb4ca]">{{ $manager->email }}</span></span>
                             </div>
-                            <ol class="mt-3 space-y-1 pl-5 text-xs text-[#d0cadb]">
+                            <ol class="mt-2 space-y-1 pl-12 text-xs text-[#d0cadb]">
                                 @forelse ($manager->liveMonitoringEvents as $assignedEvent)
                                     <li class="list-decimal">{{ $assignedEvent->home_team }} — {{ $assignedEvent->away_team }}</li>
                                 @empty
                                     <li class="list-none text-[#9e92ad]">Nema dodeljenih eventa.</li>
                                 @endforelse
                             </ol>
-                        </div>
+                        </li>
                     @empty
-                        <p class="rounded-xl border border-dashed border-[#514762] bg-[#140f21]/90 p-5 text-center text-sm text-[#bcb4ca]">Nema Live Manager naloga.</p>
+                        <li class="rounded-xl border border-dashed border-[#514762] bg-[#140f21]/90 p-5 text-center text-sm text-[#bcb4ca]">Nema Live Manager naloga.</li>
                     @endforelse
-                </div>
+                </ul>
             </aside>
         </div>
 
