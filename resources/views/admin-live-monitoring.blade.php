@@ -4,7 +4,6 @@
     <div data-admin-live-monitoring class="w-full pb-8 text-white">
         <div class="mb-7 flex flex-wrap items-start justify-between gap-4">
             <div>
-                <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#c8ff45]">Administracija / LiveMonitoring</p>
                 <h1 class="mt-2 text-3xl font-bold text-white">Dodela eventa za četiri streama</h1>
                 <p class="mt-2 text-sm text-[#bcb4ca]">Zadržite klik na prvom eventu, zatim izaberite još tri. Izaberite Live Manager nalog u prozoru koji se otvori.</p>
             </div>
