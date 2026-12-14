@@ -2,7 +2,10 @@ const assignmentRoot = document.querySelector('[data-admin-event-assignment]');
 
 if (assignmentRoot) {
     const storageKey = 'admin-selected-event-ids';
-    if (assignmentRoot.dataset.assignmentSaved === 'true') sessionStorage.removeItem(storageKey);
+    const navigationType = performance.getEntriesByType('navigation')[0]?.type;
+    if (assignmentRoot.dataset.assignmentSaved === 'true' || navigationType === 'reload') {
+        sessionStorage.removeItem(storageKey);
+    }
     let storedIds = [];
     try {
         storedIds = JSON.parse(sessionStorage.getItem(storageKey) ?? '[]');
