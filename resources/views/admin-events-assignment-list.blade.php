@@ -1,13 +1,4 @@
-<section data-admin-event-assignment data-assignment-saved="{{ session('assignment_saved') ? 'true' : 'false' }}" class="mt-8 text-white" aria-label="Eventi za dodelu">
-    <div class="mb-5 flex justify-end">
-        <form method="GET" action="{{ route('admin.events.create') }}" class="flex w-full gap-2 sm:w-auto">
-            <input type="hidden" name="mode" value="{{ $mode }}">
-            <label for="admin-event-search" class="sr-only">Pronađi event</label>
-            <input id="admin-event-search" name="q" value="{{ $search }}" placeholder="Tim, liga ili ID" class="min-w-0 flex-1 rounded-lg border border-[#5b486e] bg-[#241b32] px-3 py-2 text-sm text-white placeholder:text-[#9f92ae] focus:border-[#b46af5] focus:outline-none sm:w-56">
-            <button type="submit" class="rounded-lg border border-[#5b486e] px-4 py-2 text-sm font-semibold hover:border-[#d5ff62]">Traži</button>
-        </form>
-    </div>
-
+<section data-admin-event-assignment data-assignment-saved="{{ session('assignment_saved') ? 'true' : 'false' }}" class="text-white" aria-label="Eventi za dodelu">
     @if ($errors->has('event_ids') || $errors->has('operator_id'))
         <p role="alert" class="mb-4 rounded-lg border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-sm text-rose-200">Dodela nije sačuvana. Proverite izbor eventa i operatora.</p>
     @endif

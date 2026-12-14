@@ -13,9 +13,17 @@
             </div>
         </div>
 
-        <div class="mb-4 flex flex-wrap gap-2" aria-label="Način kreiranja eventa">
-            <button type="button" data-open-modal="admin-create-event-modal" class="rounded-lg border border-[#5b486e] px-4 py-2 text-sm font-semibold text-[#cfc3dc] hover:border-[#d5ff62] hover:text-white">Ručno kreiranje</button>
-            <button type="button" data-open-modal="admin-import-event-modal" class="rounded-lg border border-[#5b486e] px-4 py-2 text-sm font-semibold text-[#cfc3dc] hover:border-[#d5ff62] hover:text-white">Uvoz iz Sportradara</button>
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-2" aria-label="Način kreiranja eventa">
+                <button type="button" data-open-modal="admin-create-event-modal" class="rounded-lg border border-[#5b486e] px-4 py-2 text-sm font-semibold text-[#cfc3dc] hover:border-[#d5ff62] hover:text-white">Ručno kreiranje</button>
+                <button type="button" data-open-modal="admin-import-event-modal" class="rounded-lg border border-[#5b486e] px-4 py-2 text-sm font-semibold text-[#cfc3dc] hover:border-[#d5ff62] hover:text-white">Uvoz iz Sportradara</button>
+            </div>
+            <form method="GET" action="{{ route('admin.events.create') }}" class="flex w-full gap-2 sm:w-auto">
+                <input type="hidden" name="mode" value="{{ $mode }}">
+                <label for="admin-event-search" class="sr-only">Pronađi event</label>
+                <input id="admin-event-search" name="q" value="{{ $search }}" placeholder="Tim, liga ili ID" class="min-w-0 flex-1 rounded-lg border border-[#5b486e] bg-[#241b32] px-3 py-2 text-sm text-white placeholder:text-[#9f92ae] focus:border-[#b46af5] focus:outline-none sm:w-56">
+                <button type="submit" class="rounded-lg border border-[#5b486e] px-4 py-2 text-sm font-semibold hover:border-[#d5ff62]">Traži</button>
+            </form>
         </div>
 
         <dialog id="admin-create-event-modal" @if (old('event_form') === 'create' && $errors->any()) data-auto-open @endif class="event-modal m-auto max-h-[92vh] w-[min(96vw,960px)] max-w-none overflow-y-auto rounded-2xl border border-[#6b319c] bg-[#100c1a] p-0 text-white shadow-[0_28px_90px_rgba(0,0,0,0.75)] backdrop:bg-[#05030b]/80" aria-labelledby="admin-create-event-heading">
