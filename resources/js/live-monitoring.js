@@ -76,6 +76,7 @@ monitorCards.forEach((card) => {
     const handle = card.querySelector('[data-monitor-handle]');
     const markers = card.querySelector('[data-monitor-markers]');
     const ticks = [...card.querySelectorAll('[data-monitor-tick]')];
+    const markerElements = new Map();
     let shouldAutoplay = true;
     let hls = null;
     let timeAnchor = null;
@@ -99,22 +100,35 @@ monitorCards.forEach((card) => {
     };
 
     const updateMarkers = (range) => {
-        markers.replaceChildren();
         const showPreview = previewClips && card.dataset.monitorSlot === '1';
-        const addMarker = (position, title) => {
-            const marker = document.createElement('span');
-            marker.className = 'absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[2px] border-2 border-[#21172d] bg-orange-400 shadow-[0_0_0_1px_#fdba74,0_0_10px_#fb923c]';
+        const activeMarkers = new Set();
+        const addMarker = (key, position, title) => {
+            let marker = markerElements.get(key);
+            if (!marker) {
+                marker = document.createElement('span');
+                marker.className = 'pointer-events-auto absolute top-0 h-5 w-1.5 -translate-x-1/2 cursor-help rounded-sm border border-[#21172d] bg-orange-400 shadow-[0_0_0_1px_#fdba74,0_0_10px_#fb923c]';
+                markers.append(marker);
+                markerElements.set(key, marker);
+            }
             marker.style.left = `${Math.min(99, Math.max(1, position))}%`;
             marker.title = title;
-            markers.append(marker);
+            activeMarkers.add(key);
+        };
+        const removeOldMarkers = () => {
+            markerElements.forEach((marker, key) => {
+                if (activeMarkers.has(key)) return;
+                marker.remove();
+                markerElements.delete(key);
+            });
         };
         const addPreviewMarker = () => {
             if (!showPreview) return;
-            addMarker(42, 'Primer klipa');
+            addMarker('preview', 42, 'Gol (primer)');
         };
 
         if (!range || !card.dataset.streamId || range.end <= range.start) {
             addPreviewMarker();
+            removeOldMarkers();
             return;
         }
 
@@ -142,11 +156,12 @@ monitorCards.forEach((card) => {
             if (!Number.isFinite(start) || !Number.isFinite(end) || end < range.start || start > range.end) return;
 
             const left = Math.max(0, ((start - range.start) / (range.end - range.start)) * 100);
-            addMarker(left, clip.title);
+            addMarker(`clip-${clip.id}`, left, clip.title);
             labels.push(clip.title);
         });
 
         addPreviewMarker();
+        removeOldMarkers();
         markers.setAttribute('aria-label', labels.length || showPreview ? `Klipovi: ${[...labels, ...(showPreview ? ['primer klipa'] : [])].join(', ')}` : 'Nema klipova u prikazanom delu streama');
     };
 

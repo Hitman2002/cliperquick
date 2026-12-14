@@ -37,7 +37,7 @@
                             @endforeach
                         </div>
                         <div class="relative z-10 mt-1 h-5 rounded border border-[#a354d9] bg-gradient-to-r from-[#53217e] to-[#a847d8] shadow-[0_0_12px_#8f3bc266]" aria-hidden="true"></div>
-                        <div data-monitor-markers class="pointer-events-none absolute inset-x-2 top-4 z-20 h-5" aria-label="Pristigli klipovi" role="img"></div>
+                        <div data-monitor-markers class="pointer-events-none absolute inset-x-2 top-4 z-40 h-5" aria-label="Pristigli klipovi" role="img"></div>
                         <span data-monitor-handle class="pointer-events-none absolute top-1 bottom-1 left-[1%] z-20 w-px -translate-x-1/2 bg-[#c8ff45] shadow-[0_0_8px_#c8ff45]" aria-hidden="true">
                             <span class="absolute -top-0.5 -left-[3px] size-2 rotate-45 bg-[#c8ff45]"></span>
                         </span>
