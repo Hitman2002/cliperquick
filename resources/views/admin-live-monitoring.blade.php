@@ -51,7 +51,6 @@
 
             <aside aria-labelledby="manager-list-heading" class="rounded-2xl border border-[#4d3d63] bg-[#120d1c]/95 p-5 shadow-[0_18px_48px_rgba(0,0,0,0.35)] lg:self-start">
                 <h2 id="manager-list-heading" class="text-lg font-bold text-white">Live Manager nalozi</h2>
-                <p class="mt-1 text-xs text-[#bcb4ca]">Trenutna četiri eventa po nalogu.</p>
                 <ul class="mt-4 max-h-[65vh] divide-y divide-white/10 overflow-y-auto">
                     @forelse ($managers as $manager)
                         <li class="py-3 first:pt-0 last:pb-0">
@@ -59,13 +58,6 @@
                                 <span class="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#c8ff45]/35 bg-[#c8ff45]/10 text-sm font-bold text-[#c8ff45]" aria-hidden="true">{{ mb_strtoupper(mb_substr($manager->name, 0, 1)) }}</span>
                                 <span class="min-w-0"><span class="block truncate text-sm font-bold text-white">{{ $manager->name }}</span><span class="block truncate text-xs text-[#bcb4ca]">{{ $manager->email }}</span></span>
                             </div>
-                            <ol class="mt-2 space-y-1 pl-12 text-xs text-[#d0cadb]">
-                                @forelse ($manager->liveMonitoringEvents as $assignedEvent)
-                                    <li class="list-decimal">{{ $assignedEvent->home_team }} — {{ $assignedEvent->away_team }}</li>
-                                @empty
-                                    <li class="list-none text-[#9e92ad]">Nema dodeljenih eventa.</li>
-                                @endforelse
-                            </ol>
                         </li>
                     @empty
                         <li class="rounded-xl border border-dashed border-[#514762] bg-[#140f21]/90 p-5 text-center text-sm text-[#bcb4ca]">Nema Live Manager naloga.</li>
