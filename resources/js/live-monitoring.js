@@ -15,7 +15,7 @@ const formatTime = (seconds) => {
 
 const monitorCards = [...document.querySelectorAll('[data-live-monitor-card]')];
 const monitoring = document.querySelector('[data-live-monitoring]');
-const previewClips = new URLSearchParams(window.location.search).get('preview_clips') === '1';
+const previewClips = ['localhost', '127.0.0.1'].includes(window.location.hostname);
 let incomingClips = [];
 let selectedCard = null;
 
@@ -101,15 +101,16 @@ monitorCards.forEach((card) => {
     const updateMarkers = (range) => {
         markers.replaceChildren();
         const showPreview = previewClips && card.dataset.monitorSlot === '1';
+        const addMarker = (position, title) => {
+            const marker = document.createElement('span');
+            marker.className = 'absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[2px] border-2 border-[#21172d] bg-orange-400 shadow-[0_0_0_1px_#fdba74,0_0_10px_#fb923c]';
+            marker.style.left = `${Math.min(99, Math.max(1, position))}%`;
+            marker.title = title;
+            markers.append(marker);
+        };
         const addPreviewMarker = () => {
             if (!showPreview) return;
-
-            const preview = document.createElement('span');
-            preview.className = 'absolute top-0 flex h-full items-center justify-center rounded-sm border border-amber-200 bg-amber-400 text-[8px] font-bold tracking-wide text-[#21172d] shadow-[0_0_10px_#fbbf24]';
-            preview.style.left = '35%';
-            preview.style.width = '14%';
-            preview.textContent = 'PRIMER';
-            markers.append(preview);
+            addMarker(42, 'Primer klipa');
         };
 
         if (!range || !card.dataset.streamId || range.end <= range.start) {
@@ -141,15 +142,7 @@ monitorCards.forEach((card) => {
             if (!Number.isFinite(start) || !Number.isFinite(end) || end < range.start || start > range.end) return;
 
             const left = Math.max(0, ((start - range.start) / (range.end - range.start)) * 100);
-            const right = Math.min(100, ((end - range.start) / (range.end - range.start)) * 100);
-            const marker = document.createElement('span');
-            marker.className = clip.approved
-                ? 'absolute top-0 h-full min-w-[3px] rounded-sm border border-emerald-200 bg-emerald-400/85 shadow-[0_0_8px_#34d399]'
-                : 'absolute top-0 h-full min-w-[3px] rounded-sm border border-amber-200 bg-amber-400/85 shadow-[0_0_8px_#fbbf24]';
-            marker.style.left = `${left}%`;
-            marker.style.width = `${Math.max(0, right - left)}%`;
-            marker.title = clip.title;
-            markers.append(marker);
+            addMarker(left, clip.title);
             labels.push(clip.title);
         });
 
