@@ -32,6 +32,30 @@ const selectCard = (card) => {
     });
 };
 
+document.addEventListener('keydown', async (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+    if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], [role="textbox"]')) return;
+
+    const card = monitorCards.find((monitorCard) => monitorCard.dataset.monitorSlot === event.key);
+    if (card) {
+        event.preventDefault();
+        if (document.fullscreenElement) {
+            await document.exitFullscreen().catch(() => {});
+        }
+        selectCard(card);
+        return;
+    }
+
+    if (!selectedCard || event.repeat) return;
+
+    const shortcut = { ' ': 'play', a: 'back', d: 'forward', m: 'mute' }[event.key.toLowerCase()];
+    if (!shortcut) return;
+
+    event.preventDefault();
+    const button = selectedCard.querySelector(`[data-monitor-${shortcut}]`);
+    if (!button.disabled) button.click();
+});
+
 monitorCards.forEach((card) => {
     const sourceUrl = card.dataset.monitorUrl;
     const frame = card.querySelector('[data-monitor-frame]');
