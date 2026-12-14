@@ -107,7 +107,7 @@
         </div>
     </section>
 
-    <section class="rounded-2xl border border-[#6b319c] bg-[#160e26]/95 p-4 shadow-[0_12px_32px_rgba(0,0,0,0.2)] sm:p-5" aria-labelledby="create-event-mp4-heading">
+    <section class="hidden rounded-2xl border border-[#6b319c] bg-[#160e26]/95 p-4 shadow-[0_12px_32px_rgba(0,0,0,0.2)] sm:p-5" aria-labelledby="create-event-mp4-heading">
         <h2 id="create-event-mp4-heading" class="mb-4 flex items-center gap-2.5 text-sm font-bold text-white">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-5 text-[#c06cff]" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 10h18M8 5l3 5m3-5 3 5"/></svg>
             MP4 snimci poluvremena
