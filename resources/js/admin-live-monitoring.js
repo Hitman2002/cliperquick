@@ -14,10 +14,10 @@ if (adminMonitoring) {
         eventButtons.forEach((button) => {
             const selected = selectedIds.includes(button.dataset.eventId);
             button.setAttribute('aria-pressed', String(selected));
-            button.classList.toggle('border-[#315fae]', selected);
-            button.classList.toggle('bg-[#e8efff]', selected);
+            button.classList.toggle('border-[#c8ff45]', selected);
+            button.classList.toggle('bg-[#c8ff45]/10', selected);
             button.classList.toggle('ring-2', selected);
-            button.classList.toggle('ring-[#315fae]/20', selected);
+            button.classList.toggle('ring-[#c8ff45]/25', selected);
         });
         selectionCount.textContent = `Izabrano ${selectedIds.length} od 4`;
         selectedEvents.replaceChildren();
