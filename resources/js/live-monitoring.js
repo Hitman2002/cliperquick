@@ -13,14 +13,42 @@ const formatTime = (seconds) => {
         : `${String(minutes).padStart(2, '0')}:${String(remaining).padStart(2, '0')}`;
 };
 
-document.querySelectorAll('[data-live-monitor-card]').forEach((card) => {
+const monitorCards = [...document.querySelectorAll('[data-live-monitor-card]')];
+let selectedCard = null;
+
+const selectCard = (card) => {
+    selectedCard = card;
+
+    monitorCards.forEach((monitorCard) => {
+        const isSelected = monitorCard === card;
+        const controls = monitorCard.querySelector('[data-monitor-controls]');
+
+        controls.classList.toggle('hidden', !isSelected);
+        controls.classList.toggle('flex', isSelected);
+        monitorCard.classList.toggle('ring-2', isSelected);
+        monitorCard.classList.toggle('ring-[#c8ff45]/80', isSelected);
+        monitorCard.querySelector('[data-monitor-select]').setAttribute('aria-pressed', String(isSelected));
+        if (!isSelected) monitorCard.querySelector('[data-monitor-video]').muted = true;
+    });
+};
+
+monitorCards.forEach((card) => {
     const sourceUrl = card.dataset.monitorUrl;
+    const frame = card.querySelector('[data-monitor-frame]');
     const video = card.querySelector('[data-monitor-video]');
     const placeholder = card.querySelector('[data-monitor-placeholder]');
     const status = card.querySelector('[data-monitor-status]');
+    const backButton = card.querySelector('[data-monitor-back]');
+    const playButton = card.querySelector('[data-monitor-play]');
+    const forwardButton = card.querySelector('[data-monitor-forward]');
+    const muteButton = card.querySelector('[data-monitor-mute]');
+    const soundWaves = card.querySelector('[data-monitor-sound-waves]');
+    const soundOff = card.querySelector('[data-monitor-sound-off]');
+    const fullscreenButton = card.querySelector('[data-monitor-fullscreen]');
     const seek = card.querySelector('[data-monitor-seek]');
     const handle = card.querySelector('[data-monitor-handle]');
     const ticks = [...card.querySelectorAll('[data-monitor-tick]')];
+    let shouldAutoplay = true;
 
     const showStatus = (message = '') => {
         status.textContent = message;
@@ -46,6 +74,21 @@ document.querySelectorAll('[data-live-monitor-card]').forEach((card) => {
         const canSeek = ready && range && range.end - range.start > 1;
 
         seek.disabled = !canSeek;
+        backButton.disabled = !canSeek;
+        forwardButton.disabled = !canSeek;
+        playButton.disabled = !ready;
+        muteButton.disabled = !ready;
+        fullscreenButton.disabled = !ready;
+        playButton.setAttribute('aria-label', video.paused ? 'Pusti stream' : 'Pauziraj stream');
+        playButton.textContent = video.paused ? 'Play' : 'Pauza';
+        const soundEnabled = !video.muted && video.volume > 0;
+        muteButton.setAttribute('aria-label', soundEnabled ? 'Isključi zvuk' : 'Uključi zvuk');
+        muteButton.setAttribute('title', soundEnabled ? 'Isključi zvuk' : 'Uključi zvuk');
+        muteButton.setAttribute('aria-pressed', String(soundEnabled));
+        muteButton.classList.toggle('text-[#c8ff45]', soundEnabled);
+        soundWaves.classList.toggle('hidden', !soundEnabled);
+        soundOff.classList.toggle('hidden', soundEnabled);
+        fullscreenButton.setAttribute('aria-label', document.fullscreenElement === frame ? 'Izađi iz celog ekrana' : 'Prikaži preko celog ekrana');
 
         if (!range) {
             seek.value = 0;
@@ -82,6 +125,47 @@ document.querySelectorAll('[data-live-monitor-card]').forEach((card) => {
         updateTimeline();
     };
 
+    card.querySelector('[data-monitor-select]').addEventListener('click', () => {
+        selectCard(selectedCard === card ? null : card);
+    });
+    backButton.addEventListener('click', () => seekTo(video.currentTime - 5));
+    forwardButton.addEventListener('click', () => seekTo(video.currentTime + 5));
+    playButton.addEventListener('click', () => {
+        if (video.paused) {
+            shouldAutoplay = true;
+            video.play().catch(() => showStatus('Pokretanje videa nije uspelo.'));
+        } else {
+            shouldAutoplay = false;
+            video.pause();
+        }
+    });
+    muteButton.addEventListener('click', () => {
+        if (video.muted || video.volume === 0) {
+            monitorCards.forEach((monitorCard) => {
+                if (monitorCard !== card) monitorCard.querySelector('[data-monitor-video]').muted = true;
+            });
+            video.volume = 1;
+            video.muted = false;
+            shouldAutoplay = true;
+            if (video.paused) video.play().catch(() => showStatus('Pokretanje zvuka nije uspelo.'));
+        } else {
+            video.muted = true;
+        }
+        updateTimeline();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+        try {
+            if (document.fullscreenElement === frame) {
+                await document.exitFullscreen();
+            } else {
+                await frame.requestFullscreen();
+            }
+        } catch {
+            showStatus('Prikaz preko celog ekrana nije dostupan.');
+        }
+    });
+    document.addEventListener('fullscreenchange', updateTimeline);
+
     seek.addEventListener('input', () => {
         const range = seekableRange();
         if (range) seekTo(range.start + ((range.end - range.start) * Number(seek.value)) / 1000);
@@ -91,7 +175,7 @@ document.querySelectorAll('[data-live-monitor-card]').forEach((card) => {
         video.addEventListener(eventName, updateTimeline);
     });
     video.addEventListener('canplay', () => {
-        if (video.paused) video.play().catch(() => {});
+        if (shouldAutoplay && video.paused) video.play().catch(() => {});
     });
     video.addEventListener('error', () => showStatus('Stream trenutno nije dostupan.'));
 

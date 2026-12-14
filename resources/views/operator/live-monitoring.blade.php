@@ -10,6 +10,18 @@
                         <span class="text-3xl text-[#c8ff45]" aria-hidden="true">◉</span>
                         <p class="text-sm font-semibold">{{ $assignedStream ? 'Učitavanje streama' : 'Nema dodeljenog streama' }}</p>
                     </div>
+                    <button data-monitor-select type="button" aria-label="Izaberi stream {{ $slot }}" aria-pressed="false" class="absolute inset-0 z-10 w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#c8ff45]"></button>
+                    <div data-monitor-controls class="absolute bottom-2 left-1/2 z-20 hidden -translate-x-1/2 items-center gap-1 rounded-xl border border-[#5c426e] bg-[#171120]/95 px-2 py-1 text-[#f0eafa] shadow-[0_8px_20px_#0009] backdrop-blur-sm">
+                        <button data-monitor-back type="button" disabled aria-label="Vrati 5 sekundi" title="Vrati 5 sekundi" class="flex size-7 items-center justify-center rounded-md border border-[#5a466e] bg-[#241a31] text-[11px] font-semibold hover:bg-[#3b2950] focus-visible:outline-2 focus-visible:outline-[#c8ff45] disabled:opacity-40">−5</button>
+                        <button data-monitor-play type="button" disabled aria-label="Pusti stream" title="Pusti / pauziraj" class="flex h-7 min-w-14 items-center justify-center rounded-md border border-[#c8ff45]/50 bg-[#c8ff45]/10 px-2 text-[11px] font-semibold text-[#d5ff62] hover:bg-[#c8ff45]/20 focus-visible:outline-2 focus-visible:outline-[#c8ff45] disabled:opacity-40">Play</button>
+                        <button data-monitor-forward type="button" disabled aria-label="Napred 5 sekundi" title="Napred 5 sekundi" class="flex size-7 items-center justify-center rounded-md border border-[#5a466e] bg-[#241a31] text-[11px] font-semibold hover:bg-[#3b2950] focus-visible:outline-2 focus-visible:outline-[#c8ff45] disabled:opacity-40">+5</button>
+                        <button data-monitor-mute type="button" disabled aria-label="Uključi zvuk" aria-pressed="false" title="Uključi zvuk" class="flex size-7 items-center justify-center rounded-full hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#c8ff45] disabled:opacity-40">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-5"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path data-monitor-sound-waves class="hidden" d="M16 8a5 5 0 0 1 0 8m2-11a9 9 0 0 1 0 14"/><path data-monitor-sound-off d="m17 9 4 6m0-6-4 6"/></svg>
+                        </button>
+                        <button data-monitor-fullscreen type="button" disabled aria-label="Prikaži preko celog ekrana" title="Ceo ekran" class="flex size-7 items-center justify-center rounded-full hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#c8ff45] disabled:opacity-40">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-5"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="border-t border-white/10 bg-[#171120] px-3 py-3 lg:shrink-0">
