@@ -46,18 +46,18 @@ class LiveMonitoringDemoSeeder extends Seeder
         }
 
         $matches = [
-            ['Srbija', 'Španija'],
-            ['Francuska', 'Nemačka'],
-            ['Engleska', 'Italija'],
-            ['Portugal', 'Holandija'],
-            ['Brazil', 'Argentina'],
-            ['Hrvatska', 'Belgija'],
-            ['Maroko', 'Švajcarska'],
-            ['Japan', 'Južna Koreja'],
+            ['Srbija', 'Španija', 'rs', 'es'],
+            ['Francuska', 'Nemačka', 'fr', 'de'],
+            ['Engleska', 'Italija', 'gb-eng', 'it'],
+            ['Portugal', 'Holandija', 'pt', 'nl'],
+            ['Brazil', 'Argentina', 'br', 'ar'],
+            ['Hrvatska', 'Belgija', 'hr', 'be'],
+            ['Maroko', 'Švajcarska', 'ma', 'ch'],
+            ['Japan', 'Južna Koreja', 'jp', 'kr'],
         ];
 
         $events = [];
-        foreach ($matches as $index => [$homeTeam, $awayTeam]) {
+        foreach ($matches as $index => [$homeTeam, $awayTeam, $homeCountryCode, $awayCountryCode]) {
             $stream = $streams[$index];
             $event = Event::query()->firstOrCreate(
                 ['competition' => 'LiveMonitoring Demo', 'home_team' => $homeTeam, 'away_team' => $awayTeam],
@@ -66,8 +66,25 @@ class LiveMonitoringDemoSeeder extends Seeder
                     'kickoff_at' => now()->subMinutes(($index + 1) * 5),
                     'stream_id' => $stream->id,
                     'stream_url' => $stream->url,
+                    'competition_logo_url' => '/live-monitoring-demo.svg',
+                    'home_club_logo_url' => "https://flagcdn.com/w80/{$homeCountryCode}.png",
+                    'away_club_logo_url' => "https://flagcdn.com/w80/{$awayCountryCode}.png",
                 ],
             );
+
+            $missingLogos = [];
+            if (! $event->competition_logo_url) {
+                $missingLogos['competition_logo_url'] = '/live-monitoring-demo.svg';
+            }
+            if (! $event->home_club_logo_url) {
+                $missingLogos['home_club_logo_url'] = "https://flagcdn.com/w80/{$homeCountryCode}.png";
+            }
+            if (! $event->away_club_logo_url) {
+                $missingLogos['away_club_logo_url'] = "https://flagcdn.com/w80/{$awayCountryCode}.png";
+            }
+            if ($missingLogos !== []) {
+                $event->update($missingLogos);
+            }
 
             if ($index >= 4 && $event->stream_id === $streams[$index - 4]->id && $event->stream_url === $streams[$index - 4]->url) {
                 $event->update(['stream_id' => $stream->id, 'stream_url' => $stream->url]);
