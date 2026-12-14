@@ -18,8 +18,22 @@ const monitoring = document.querySelector('[data-live-monitoring]');
 const previewClips = ['localhost', '127.0.0.1'].includes(window.location.hostname);
 let incomingClips = [];
 let selectedCard = null;
+let heldSeekKey = null;
+let seekTimer = null;
+
+const stopHeldSeek = () => {
+    window.clearInterval(seekTimer);
+    seekTimer = null;
+    heldSeekKey = null;
+};
+
+const runShortcut = (shortcut) => {
+    const button = selectedCard?.querySelector(`[data-monitor-${shortcut}]`);
+    if (button && !button.disabled) button.click();
+};
 
 const selectCard = (card) => {
+    stopHeldSeek();
     selectedCard = card;
 
     monitorCards.forEach((monitorCard) => {
@@ -49,14 +63,38 @@ document.addEventListener('keydown', async (event) => {
         return;
     }
 
-    if (!selectedCard || event.repeat) return;
+    if (!selectedCard) return;
 
     const shortcut = { ' ': 'play', a: 'back', d: 'forward', m: 'mute' }[event.key.toLowerCase()];
     if (!shortcut) return;
 
     event.preventDefault();
-    const button = selectedCard.querySelector(`[data-monitor-${shortcut}]`);
-    if (!button.disabled) button.click();
+    if (shortcut === 'back' || shortcut === 'forward') {
+        const key = event.key.toLowerCase();
+        if (heldSeekKey === key) return;
+
+        stopHeldSeek();
+        heldSeekKey = key;
+        runShortcut(shortcut);
+        seekTimer = window.setInterval(() => {
+            if (!selectedCard || document.hidden) {
+                stopHeldSeek();
+                return;
+            }
+            runShortcut(shortcut);
+        }, 250);
+        return;
+    }
+
+    if (!event.repeat) runShortcut(shortcut);
+});
+
+document.addEventListener('keyup', (event) => {
+    if (event.key.toLowerCase() === heldSeekKey) stopHeldSeek();
+});
+window.addEventListener('blur', stopHeldSeek);
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopHeldSeek();
 });
 
 monitorCards.forEach((card) => {
