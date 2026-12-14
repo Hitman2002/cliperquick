@@ -1,4 +1,4 @@
-<section data-admin-event-assignment data-assignment-saved="{{ session('assignment_saved') ? 'true' : 'false' }}" class="mt-8 rounded-2xl border border-[#49345f] bg-[#110b1d]/90 p-4 text-white sm:p-6" aria-labelledby="all-events-heading">
+<section data-admin-event-assignment data-assignment-saved="{{ session('assignment_saved') ? 'true' : 'false' }}" class="mt-8 text-white" aria-labelledby="all-events-heading">
     <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
             <h2 id="all-events-heading" class="text-xl font-bold">Svi eventi <span class="text-[#d5ff62]">({{ $events->total() }})</span></h2>
@@ -19,14 +19,20 @@
     @if ($events->isEmpty())
         <p class="rounded-xl border border-dashed border-[#5b486e] px-5 py-10 text-center text-sm text-[#bcb4ca]">Nema eventa za prikaz.</p>
     @else
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             @foreach ($events as $event)
-                <button type="button" data-assign-event data-event-id="{{ $event->id }}" aria-pressed="false" class="group relative min-h-36 select-none rounded-xl border border-[#49345f] bg-[#1b132a] p-4 text-left transition hover:border-[#9b56cf] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d5ff62]">
-                    <span data-assignment-check class="absolute right-3 top-3 hidden size-6 items-center justify-center rounded-full bg-[#d5ff62] text-sm font-black text-[#171321]" aria-hidden="true">✓</span>
-                    <span class="block pr-8 text-[10px] font-bold uppercase tracking-[0.12em] text-[#bb8be2]">{{ $event->sport->label() }} · {{ $event->competition }}</span>
-                    <span class="mt-3 block text-sm font-bold text-white">{{ $event->home_team }} - {{ $event->away_team }}</span>
-                    <span class="mt-1 block text-xs text-[#bcb4ca]">{{ $event->kickoff_at->copy()->utc()->format('d.m.Y. H:i') }} UTC</span>
-                    <span class="mt-4 block border-t border-white/10 pt-3 text-xs {{ $event->operators->isNotEmpty() ? 'text-[#d5ff62]' : 'text-[#a99abb]' }}">{{ $event->operators->first()?->name ?? 'Nije dodeljen operatoru' }}</span>
+                <button type="button" data-assign-event data-event-id="{{ $event->id }}" aria-pressed="false" class="group relative flex min-w-0 select-none flex-col overflow-hidden rounded-2xl border border-[#5a466e] bg-[#120d1c]/95 text-left shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition hover:border-[#d5ff62]/70 hover:shadow-[0_0_22px_rgba(213,255,98,0.12)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d5ff62]">
+                    <x-event-poster :event="$event" size="sm" theme="neon" />
+                    <span data-assignment-check class="absolute left-2 top-2 z-20 hidden size-6 items-center justify-center rounded-full border-2 border-[#171120] bg-[#d5ff62] text-sm font-black text-[#171321] shadow-md" aria-hidden="true">✓</span>
+                    <span class="flex w-full flex-1 flex-col gap-2 border-t border-white/10 px-4 py-4">
+                        <span class="text-[10px] font-bold uppercase tracking-[0.16em] text-[#bcb4ca]">{{ $event->sport->label() }} · {{ $event->competition }}</span>
+                        <span class="truncate text-sm font-bold text-white" title="{{ $event->home_team }} - {{ $event->away_team }}">{{ $event->home_team }} - {{ $event->away_team }}</span>
+                        <span class="text-xs text-[#bcb4ca]">{{ $event->kickoff_at->copy()->utc()->format('d.m.Y. H:i') }} UTC</span>
+                        <span class="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2 text-xs">
+                            <span class="{{ $event->operators->isNotEmpty() ? 'font-semibold text-[#d5ff62]' : 'text-[#bcb4ca]' }}">{{ $event->operators->isNotEmpty() ? 'Dodeljen: '.$event->operators->first()->name : 'Nije dodeljen operatoru' }}</span>
+                            <span class="rounded-md border border-white/10 bg-[#171120] px-2 py-0.5 text-[10px] font-bold text-[#bcb4ca]">#{{ $event->id }}</span>
+                        </span>
+                    </span>
                 </button>
             @endforeach
         </div>
