@@ -7,6 +7,7 @@ use App\Models\Event;
 use App\Models\Stream;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class LiveMonitoringDemoSeeder extends Seeder
 {
@@ -30,6 +31,10 @@ class LiveMonitoringDemoSeeder extends Seeder
             ['name' => 'Demo 2 - Tears of Steel', 'url' => 'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.mp4/.m3u8'],
             ['name' => 'Demo 3 - Angel One', 'url' => 'https://storage.googleapis.com/shaka-demo-assets/angel-one-hls/hls.m3u8'],
             ['name' => 'Demo 4 - HLS Test Pattern', 'url' => 'https://dodocast.com/assets/hls-streams/ts/master.m3u8'],
+            ['name' => 'Demo 5 - ARTE China', 'url' => 'https://test-streams.mux.dev/test_001/stream.m3u8'],
+            ['name' => 'Demo 6 - DK Turntable', 'url' => 'https://test-streams.mux.dev/pts_shift/master.m3u8'],
+            ['name' => 'Demo 7 - Ad Insertion', 'url' => 'https://test-streams.mux.dev/dai-discontinuity-deltatre/manifest.m3u8'],
+            ['name' => 'Demo 8 - Captions', 'url' => 'https://playertest.longtailvideo.com/adaptive/captions/playlist.m3u8'],
         ];
 
         $streams = [];
@@ -53,8 +58,8 @@ class LiveMonitoringDemoSeeder extends Seeder
 
         $events = [];
         foreach ($matches as $index => [$homeTeam, $awayTeam]) {
-            $stream = $streams[$index % count($streams)];
-            $events[] = Event::query()->firstOrCreate(
+            $stream = $streams[$index];
+            $event = Event::query()->firstOrCreate(
                 ['competition' => 'LiveMonitoring Demo', 'home_team' => $homeTeam, 'away_team' => $awayTeam],
                 [
                     'status' => EventStatus::Live,
@@ -63,9 +68,15 @@ class LiveMonitoringDemoSeeder extends Seeder
                     'stream_url' => $stream->url,
                 ],
             );
+
+            if ($index >= 4 && $event->stream_id === $streams[$index - 4]->id && $event->stream_url === $streams[$index - 4]->url) {
+                $event->update(['stream_id' => $stream->id, 'stream_url' => $stream->url]);
+            }
+
+            $events[] = $event;
         }
 
-        if (! $managers[0]->liveMonitoringEvents()->exists()) {
+        if (! DB::table('live_monitor_assignments')->exists()) {
             $assignments = [];
             foreach (array_slice($events, 0, 4) as $index => $event) {
                 $assignments[$event->id] = ['slot' => $index + 1];
