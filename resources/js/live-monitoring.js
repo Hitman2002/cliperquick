@@ -15,6 +15,7 @@ const formatTime = (seconds) => {
 
 const monitorCards = [...document.querySelectorAll('[data-live-monitor-card]')];
 const monitoring = document.querySelector('[data-live-monitoring]');
+const previewClips = new URLSearchParams(window.location.search).get('preview_clips') === '1';
 let incomingClips = [];
 let selectedCard = null;
 
@@ -99,7 +100,22 @@ monitorCards.forEach((card) => {
 
     const updateMarkers = (range) => {
         markers.replaceChildren();
-        if (!range || !card.dataset.streamId || range.end <= range.start) return;
+        const showPreview = previewClips && card.dataset.monitorSlot === '1';
+        const addPreviewMarker = () => {
+            if (!showPreview) return;
+
+            const preview = document.createElement('span');
+            preview.className = 'absolute top-0 flex h-full items-center justify-center rounded-sm border border-amber-200 bg-amber-400 text-[8px] font-bold tracking-wide text-[#21172d] shadow-[0_0_10px_#fbbf24]';
+            preview.style.left = '35%';
+            preview.style.width = '14%';
+            preview.textContent = 'PRIMER';
+            markers.append(preview);
+        };
+
+        if (!range || !card.dataset.streamId || range.end <= range.start) {
+            addPreviewMarker();
+            return;
+        }
 
         const playingDate = mediaPlayingDate(video, hls);
         if (playingDate) timeAnchor = { media: video.currentTime, epoch: playingDate.getTime(), precise: true };
@@ -137,7 +153,8 @@ monitorCards.forEach((card) => {
             labels.push(clip.title);
         });
 
-        markers.setAttribute('aria-label', labels.length ? `Pristigli klipovi: ${labels.join(', ')}` : 'Nema klipova u prikazanom delu streama');
+        addPreviewMarker();
+        markers.setAttribute('aria-label', labels.length || showPreview ? `Klipovi: ${[...labels, ...(showPreview ? ['primer klipa'] : [])].join(', ')}` : 'Nema klipova u prikazanom delu streama');
     };
 
     const updateTimeline = () => {
