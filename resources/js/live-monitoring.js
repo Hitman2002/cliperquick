@@ -65,7 +65,7 @@ document.addEventListener('keydown', async (event) => {
 
     if (!selectedCard) return;
 
-    const shortcut = { ' ': 'play', a: 'back', d: 'forward', m: 'mute' }[event.key.toLowerCase()];
+    const shortcut = { ' ': 'play', a: 'back', d: 'forward', m: 'mute', x: 'point' }[event.key.toLowerCase()];
     if (!shortcut) return;
 
     event.preventDefault();
@@ -83,6 +83,11 @@ document.addEventListener('keydown', async (event) => {
             }
             runShortcut(shortcut);
         }, 250);
+        return;
+    }
+
+    if (shortcut === 'point') {
+        if (!event.repeat) selectedCard.addPoint?.();
         return;
     }
 
@@ -115,9 +120,24 @@ monitorCards.forEach((card) => {
     const markers = card.querySelector('[data-monitor-markers]');
     const ticks = [...card.querySelectorAll('[data-monitor-tick]')];
     const markerElements = new Map();
+    const pointStorageKey = `live-monitor-points:${card.dataset.streamId}`;
+    let manualPoints = [];
+    if (card.dataset.streamId) {
+        try {
+            const storedPoints = JSON.parse(window.localStorage.getItem(pointStorageKey) ?? '[]');
+            if (Array.isArray(storedPoints)) {
+                manualPoints = storedPoints.filter((point) => Number.isFinite(point.media) && (point.epoch === null || Number.isFinite(point.epoch)));
+            }
+        } catch {
+            manualPoints = [];
+        }
+    }
     let shouldAutoplay = true;
     let hls = null;
     let timeAnchor = null;
+    const isLiveSource = () => sourceUrl?.includes('/live-preview/')
+        || hls?.levels?.some((level) => level.details?.live === true) === true
+        || video.duration === Infinity;
 
     const showStatus = (message = '') => {
         status.textContent = message;
@@ -140,11 +160,12 @@ monitorCards.forEach((card) => {
     const updateMarkers = (range) => {
         const showPreview = previewClips && card.dataset.monitorSlot === '1';
         const activeMarkers = new Set();
-        const addMarker = (key, position, title) => {
+        const addMarker = (key, position, title, isManual = false) => {
             let marker = markerElements.get(key);
             if (!marker) {
                 marker = document.createElement('span');
-                marker.className = 'pointer-events-auto absolute top-0 h-5 w-1.5 -translate-x-1/2 cursor-help rounded-sm border border-[#21172d] bg-orange-400';
+                marker.className = `pointer-events-auto absolute top-0 h-5 w-1.5 -translate-x-1/2 cursor-help rounded-sm border border-[#21172d] ${isManual ? 'bg-blue-500' : 'bg-orange-400'}`;
+                marker.dataset.markerKind = isManual ? 'point' : 'clip';
                 markers.append(marker);
                 markerElements.set(key, marker);
             }
@@ -172,7 +193,7 @@ monitorCards.forEach((card) => {
 
         const playingDate = mediaPlayingDate(video, hls);
         if (playingDate) timeAnchor = { media: video.currentTime, epoch: playingDate.getTime(), precise: true };
-        if (!timeAnchor?.precise && (sourceUrl?.includes('/live-preview/') || Number.isFinite(hls?.liveSyncPosition))) {
+        if (!timeAnchor?.precise && isLiveSource()) {
             timeAnchor = { media: range.end, epoch: Date.now(), precise: false };
         }
 
@@ -196,6 +217,16 @@ monitorCards.forEach((card) => {
             const left = Math.max(0, ((start - range.start) / (range.end - range.start)) * 100);
             addMarker(`clip-${clip.id}`, left, clip.title);
             labels.push(clip.title);
+        });
+
+        manualPoints.forEach((point) => {
+            const mediaTime = isLiveSource() && point.epoch !== null && timeAnchor
+                ? timeAnchor.media + (point.epoch - timeAnchor.epoch) / 1000 : point.media;
+            if (!Number.isFinite(mediaTime) || mediaTime < range.start || mediaTime > range.end) return;
+
+            const position = ((mediaTime - range.start) / (range.end - range.start)) * 100;
+            addMarker(`point-${point.id}`, position, `Point ${formatTime(mediaTime)}`, true);
+            labels.push('ručni point');
         });
 
         addPreviewMarker();
@@ -259,6 +290,21 @@ monitorCards.forEach((card) => {
         const range = seekableRange();
         if (!range) return;
         video.currentTime = Math.min(range.end, Math.max(range.start, seconds));
+        updateTimeline();
+    };
+
+    card.addPoint = () => {
+        if (!card.dataset.streamId || video.readyState < HTMLMediaElement.HAVE_METADATA || !seekableRange()) return;
+
+        const playingDate = isLiveSource() ? mediaPlayingDate(video, hls) : null;
+        const epoch = isLiveSource() ? (playingDate?.getTime() ?? (timeAnchor
+            ? timeAnchor.epoch + (video.currentTime - timeAnchor.media) * 1000 : null)) : null;
+        manualPoints.push({ id: crypto.randomUUID(), media: video.currentTime, epoch });
+        try {
+            window.localStorage.setItem(pointStorageKey, JSON.stringify(manualPoints));
+        } catch {
+            // The point remains visible for this session if browser storage is unavailable.
+        }
         updateTimeline();
     };
 
