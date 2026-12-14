@@ -121,7 +121,7 @@ Route::middleware('auth')->group(function () {
             ->name('operator.clips.decline');
         Route::get('/operator/{section?}', OperatorWorkspaceController::class)
             ->middleware('role:operator,live_manager,stream_operator')
-            ->where('section', 'events|clipers-combo|storage-box|streams|profile|settings')
+            ->where('section', 'events|clipers-combo|storage-box|streams|profile|settings|live-monitoring')
             ->name('operator.workspace');
         Route::patch('/operator/settings/mimir-test-mode', [MimirTestModeController::class, 'update'])
             ->middleware('role:operator,live_manager,stream_operator')

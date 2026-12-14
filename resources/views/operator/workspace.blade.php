@@ -2,6 +2,9 @@
 
 @section('content')
     @switch($section)
+        @case('live-monitoring')
+            @include('operator.live-monitoring')
+            @break
         @case('events')
             @if (auth()->user()->allowed_event_id === null)
             <div class="mb-4 flex justify-end">

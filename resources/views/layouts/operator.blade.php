@@ -9,7 +9,7 @@
     <link rel="preload" as="image" href="{{ $backgroundUrl }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-@php($neonSection = in_array($section, ['events', 'clipers-combo', 'storage-box', 'profile'], true))
+@php($neonSection = in_array($section, ['events', 'clipers-combo', 'storage-box', 'profile', 'live-monitoring'], true))
 <body class="min-h-screen bg-[#0b0515] font-sans antialiased {{ $neonSection ? 'text-white' : 'text-slate-900' }}">
     <div id="operator-shell" class="operator-shell min-h-screen bg-cover bg-center bg-fixed md:grid" style="background-image: url('{{ $backgroundUrl }}')">
         @if (session('status'))
@@ -39,6 +39,7 @@
                     <a href="{{ route('operator.workspace', ['section' => $key]) }}" title="{{ $item['title'] }}" @if($section === $key) aria-current="page" @endif class="sidebar-nav-link group flex shrink-0 items-center gap-2 rounded-xl px-2 py-2.5 text-[15.5px] font-medium transition md:w-full {{ $section === $key ? 'bg-[#d5ff62] text-[#171321] shadow-[0_0_18px_rgba(213,255,98,0.17)]' : 'text-[#d0cadb] hover:bg-white/8 hover:text-white' }}">
                         <span class="flex h-[31px] w-[31px] shrink-0 items-center justify-center rounded-lg {{ $section === $key ? 'bg-black/10' : 'bg-white/8 group-hover:bg-white/12' }}" aria-hidden="true">
                             @switch($key)
+                                @case('live-monitoring') <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[21px] w-[21px]"><path d="M3 12h3l2-4 4 8 2-4h7"/><circle cx="19" cy="12" r="2"/></svg> @break
                                 @case('events') <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[21px] w-[21px]"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg> @break
                                 @case('clipers-combo') <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[21px] w-[21px]"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg> @break
                                 @case('storage-box') <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[21px] w-[21px]"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18M9 13h6"/></svg> @break

@@ -1,0 +1,100 @@
+import { attachHlsVideo } from './hls-video.js';
+
+const formatTime = (seconds) => {
+    if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
+
+    const total = Math.floor(seconds);
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const remaining = total % 60;
+
+    return hours > 0
+        ? `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(remaining).padStart(2, '0')}`
+        : `${String(minutes).padStart(2, '0')}:${String(remaining).padStart(2, '0')}`;
+};
+
+document.querySelectorAll('[data-live-monitor-card]').forEach((card) => {
+    const sourceUrl = card.dataset.monitorUrl;
+    const video = card.querySelector('[data-monitor-video]');
+    const placeholder = card.querySelector('[data-monitor-placeholder]');
+    const status = card.querySelector('[data-monitor-status]');
+    const seek = card.querySelector('[data-monitor-seek]');
+    const handle = card.querySelector('[data-monitor-handle]');
+    const ticks = [...card.querySelectorAll('[data-monitor-tick]')];
+
+    const showStatus = (message = '') => {
+        status.textContent = message;
+        status.hidden = !message;
+    };
+
+    const seekableRange = () => {
+        if (video.seekable.length) {
+            const last = video.seekable.length - 1;
+            return { start: video.seekable.start(0), end: video.seekable.end(last) };
+        }
+
+        if (Number.isFinite(video.duration) && video.duration > 0) {
+            return { start: 0, end: video.duration };
+        }
+
+        return null;
+    };
+
+    const updateTimeline = () => {
+        const range = seekableRange();
+        const ready = Boolean(sourceUrl) && video.readyState >= HTMLMediaElement.HAVE_METADATA;
+        const canSeek = ready && range && range.end - range.start > 1;
+
+        seek.disabled = !canSeek;
+
+        if (!range) {
+            seek.value = 0;
+            seek.setAttribute('aria-valuetext', '00:00 od 00:00');
+            handle.style.left = '1%';
+            ticks.forEach((tick) => { tick.textContent = '00:00'; });
+            return;
+        }
+
+        const current = Math.min(range.end, Math.max(range.start, video.currentTime));
+        seek.value = canSeek ? Math.round(((current - range.start) / (range.end - range.start)) * 1000) : 0;
+        seek.setAttribute('aria-valuetext', `${formatTime(current)} od ${formatTime(range.end)}`);
+        handle.style.left = `${Math.min(99, Math.max(1, Number(seek.value) / 10))}%`;
+        ticks.forEach((tick, index) => {
+            tick.textContent = formatTime(range.start + ((range.end - range.start) * index) / (ticks.length - 1));
+        });
+    };
+
+    const loadSource = async () => {
+        if (!sourceUrl) return;
+
+        placeholder.classList.add('hidden');
+        video.dataset.hlsUrl = sourceUrl;
+        video.hidden = false;
+        video.muted = true;
+        await attachHlsVideo(video, showStatus);
+        video.play().catch(() => {});
+    };
+
+    const seekTo = (seconds) => {
+        const range = seekableRange();
+        if (!range) return;
+        video.currentTime = Math.min(range.end, Math.max(range.start, seconds));
+        updateTimeline();
+    };
+
+    seek.addEventListener('input', () => {
+        const range = seekableRange();
+        if (range) seekTo(range.start + ((range.end - range.start) * Number(seek.value)) / 1000);
+    });
+
+    ['loadedmetadata', 'durationchange', 'progress', 'timeupdate', 'seeked', 'play', 'pause', 'volumechange'].forEach((eventName) => {
+        video.addEventListener(eventName, updateTimeline);
+    });
+    video.addEventListener('canplay', () => {
+        if (video.paused) video.play().catch(() => {});
+    });
+    video.addEventListener('error', () => showStatus('Stream trenutno nije dostupan.'));
+
+    updateTimeline();
+    loadSource();
+});

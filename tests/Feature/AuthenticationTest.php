@@ -84,6 +84,28 @@ class AuthenticationTest extends TestCase
         $this->get('/admin')->assertForbidden();
     }
 
+    public function test_live_monitoring_tab_and_page_are_available_only_to_live_manager(): void
+    {
+        $liveManager = User::factory()->create(['role' => 'live_manager']);
+
+        $this->actingAs($liveManager)->get('/operator/events')
+            ->assertOk()
+            ->assertSee('title="LiveMonitroing"', false);
+        $this->actingAs($liveManager)->get('/operator/live-monitoring')
+            ->assertOk()
+            ->assertSee('LiveMonitroing')
+            ->assertSee('aria-current="page"', false);
+
+        foreach (['operator', 'stream_operator'] as $role) {
+            $user = User::factory()->create(['role' => $role]);
+
+            $this->actingAs($user)->get('/operator/events')
+                ->assertOk()
+                ->assertDontSee('title="LiveMonitroing"', false);
+            $this->actingAs($user)->get('/operator/live-monitoring')->assertNotFound();
+        }
+    }
+
     public function test_wrong_password_is_rejected_and_logout_ends_session(): void
     {
         $user = User::factory()->create(['password' => 'Password123!']);

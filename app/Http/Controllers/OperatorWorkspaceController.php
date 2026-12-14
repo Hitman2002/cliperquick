@@ -26,6 +26,15 @@ class OperatorWorkspaceController extends Controller
             'current' => $sections[$section],
         ];
 
+        if ($section === 'live-monitoring') {
+            $data['monitorStreams'] = Stream::query()
+                ->where('user_id', $request->user()->id)
+                ->orderBy('name')
+                ->get()
+                ->filter(fn (Stream $stream): bool => $stream->protocol === 'hls' || ($stream->protocol === 'srt' && $stream->srtPath() !== null))
+                ->values();
+        }
+
         if ($section === 'events') {
             $data += $this->eventsData($request);
         }
@@ -76,6 +85,10 @@ class OperatorWorkspaceController extends Controller
             'profile' => ['title' => 'Profile', 'description' => 'Podaci o vašem nalogu.'],
             'settings' => ['title' => 'Settings', 'description' => 'Podešavanja vašeg radnog prostora.'],
         ];
+
+        if (auth()->user()?->role === 'live_manager') {
+            $sections = ['live-monitoring' => ['title' => 'LiveMonitroing', 'description' => 'Pregled prenosa uživo.']] + $sections;
+        }
 
         if (auth()->user()?->allowed_event_id !== null) {
             unset($sections['settings']);
