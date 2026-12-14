@@ -320,9 +320,9 @@ class OperatorEventController extends Controller
             'liveScore' => $liveScore->fromClips($event, $timelineClips),
             'clipTypes' => ClipType::operatorTypes($event->sport),
             'eventStreams' => Stream::query()->when(auth()->user()->role !== 'admin', fn ($query) => $query->where('user_id', auth()->id()))->orderBy('name')->get(['id', 'name', 'protocol', 'url']),
-            'receivedMp4s' => auth()->user()->allowed_event_id === null
+            'receivedMp4s' => ! auth()->user()->hasEventRestriction()
                 ? MimirStream::query()->whereNotNull('url')->where('url', 'like', '%.mp4%')->latest('id')->limit(30)->get(['mimir_id', 'url']) : collect(),
-            'receivedHls' => auth()->user()->allowed_event_id === null
+            'receivedHls' => ! auth()->user()->hasEventRestriction()
                 ? MimirStream::query()->whereNotNull('playlist_url')->latest('id')->limit(30)->get(['mimir_id', 'playlist_url']) : collect(),
             'section' => 'events',
             'sections' => $sections,

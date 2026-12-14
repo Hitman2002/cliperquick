@@ -17,9 +17,9 @@ class EnsureOperatorEventAccess
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $allowedEventId = $request->user()?->allowed_event_id;
+        $allowedEventIds = $request->user()?->allowedEventIds() ?? [];
 
-        if ($allowedEventId === null) {
+        if (! $request->user()?->hasEventRestriction()) {
             return $next($request);
         }
 
@@ -30,14 +30,14 @@ class EnsureOperatorEventAccess
 
         $event = $request->route('event');
         if ($event !== null) {
-            abort_unless((int) ($event instanceof Event ? $event->getKey() : $event) === $allowedEventId, 404);
+            abort_unless(in_array((int) ($event instanceof Event ? $event->getKey() : $event), $allowedEventIds, true), 404);
         }
 
         $clip = $request->route('clip');
         if ($clip !== null) {
             $clipBelongsToEvent = $clip instanceof Clip
-                ? $clip->event_id === $allowedEventId
-                : Clip::query()->whereKey($clip)->where('event_id', $allowedEventId)->exists();
+                ? in_array($clip->event_id, $allowedEventIds, true)
+                : Clip::query()->whereKey($clip)->whereIn('event_id', $allowedEventIds)->exists();
 
             abort_unless($clipBelongsToEvent, 404);
         }

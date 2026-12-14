@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminEventController;
 use App\Http\Controllers\AdminLiveMonitoringController;
+use App\Http\Controllers\AdminOperatorAssignmentController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MimirTestModeController;
 use App\Http\Controllers\OperatorClipController;
@@ -136,6 +137,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/events/create', [AdminEventController::class, 'create'])
         ->middleware('role:admin')
         ->name('admin.events.create');
+    Route::post('/admin/events/assign', [AdminOperatorAssignmentController::class, 'store'])
+        ->middleware('role:admin')
+        ->name('admin.events.assign');
     Route::get('/admin/live-monitoring', [AdminLiveMonitoringController::class, 'index'])
         ->middleware('role:admin')
         ->name('admin.live-monitoring.index');

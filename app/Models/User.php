@@ -34,12 +34,36 @@ class User extends Authenticatable
         };
     }
 
+    public function assignedEvents(): BelongsToMany
+    {
+        return $this->belongsToMany(Event::class);
+    }
+
     public function liveMonitoringEvents(): BelongsToMany
     {
         return $this->belongsToMany(Event::class, 'live_monitor_assignments')
             ->withPivot('slot')
             ->withTimestamps()
             ->orderByPivot('slot');
+    }
+
+    /** @return array<int, int> */
+    public function allowedEventIds(): array
+    {
+        $eventIds = $this->assignedEvents()->pluck('events.id')->map(fn ($id): int => (int) $id)->all();
+
+        if ($this->allowed_event_id !== null) {
+            $eventIds[] = $this->allowed_event_id;
+        }
+
+        return array_values(array_unique($eventIds));
+    }
+
+    public function hasEventRestriction(): bool
+    {
+        return in_array($this->role, ['operator', 'stream_operator'], true)
+            || $this->allowed_event_id !== null
+            || $this->assignedEvents()->exists();
     }
 
     /**

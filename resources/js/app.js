@@ -10,6 +10,7 @@ import { initializeOperatorSelects } from './operator-selects.js';
 import './storage-box.js';
 import './live-monitoring.js';
 import './admin-live-monitoring.js';
+import './admin-event-assignments.js';
 
 const statusToast = document.querySelector('[data-status-toast]');
 if (statusToast) {

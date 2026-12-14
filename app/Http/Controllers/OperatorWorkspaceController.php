@@ -100,7 +100,7 @@ class OperatorWorkspaceController extends Controller
             $sections['admin-live-monitoring'] = ['title' => 'Dodela streamova', 'description' => 'Dodela četiri eventa Live Manager nalogu.', 'route' => 'admin.live-monitoring.index'];
         }
 
-        if (auth()->user()?->allowed_event_id !== null) {
+        if (auth()->user()?->hasEventRestriction()) {
             unset($sections['settings']);
         }
 
@@ -153,9 +153,9 @@ class OperatorWorkspaceController extends Controller
                 ->when($request->user()->role !== 'admin', fn ($query) => $query->where('user_id', $request->user()->id))
                 ->orderBy('name')
                 ->get(['id', 'name', 'protocol', 'url']),
-            'receivedMp4s' => $request->user()->allowed_event_id === null
+            'receivedMp4s' => ! $request->user()->hasEventRestriction()
                 ? MimirStream::query()->whereNotNull('url')->where('url', 'like', '%.mp4%')->latest('id')->limit(30)->get(['mimir_id', 'url']) : collect(),
-            'receivedHls' => $request->user()->allowed_event_id === null
+            'receivedHls' => ! $request->user()->hasEventRestriction()
                 ? MimirStream::query()->whereNotNull('playlist_url')->latest('id')->limit(30)->get(['mimir_id', 'playlist_url']) : collect(),
         ];
     }

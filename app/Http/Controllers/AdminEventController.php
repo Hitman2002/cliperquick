@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Event;
 use App\Models\MimirStream;
 use App\Models\Stream;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -16,9 +18,25 @@ class AdminEventController extends Controller
         return redirect()->route('admin.events.create');
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
         $sections = OperatorWorkspaceController::sections();
+        $search = trim($request->string('q')->value());
+        $events = Event::query()
+            ->with('operators:id,name')
+            ->when($search !== '', function (Builder $query) use ($search): void {
+                $query->where(function (Builder $matches) use ($search): void {
+                    $matches->where('competition', 'like', "%{$search}%")
+                        ->orWhere('home_team', 'like', "%{$search}%")
+                        ->orWhere('away_team', 'like', "%{$search}%");
+                    if (ctype_digit($search)) {
+                        $matches->orWhereKey((int) $search);
+                    }
+                });
+            })
+            ->orderByDesc('kickoff_at')
+            ->paginate(24)
+            ->withQueryString();
 
         return view('admin-event-create', [
             'section' => 'admin-event-create',
@@ -27,6 +45,10 @@ class AdminEventController extends Controller
             'eventStreams' => Stream::query()->orderBy('name')->get(['id', 'name', 'protocol', 'url']),
             'receivedMp4s' => MimirStream::query()->whereNotNull('url')->where('url', 'like', '%.mp4%')->latest('id')->limit(30)->get(['mimir_id', 'url']),
             'receivedHls' => MimirStream::query()->whereNotNull('playlist_url')->latest('id')->limit(30)->get(['mimir_id', 'playlist_url']),
+            'events' => $events,
+            'operators' => User::query()->whereIn('role', ['operator', 'stream_operator'])->orderBy('name')->get(['id', 'name', 'email', 'role']),
+            'mode' => $request->query('mode') === 'import' ? 'import' : 'manual',
+            'search' => $search,
         ]);
     }
 

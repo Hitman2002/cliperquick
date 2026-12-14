@@ -20,7 +20,7 @@ class OperatorClipRefreshTest extends TestCase
         Http::fake();
         $operator = User::factory()->create(['role' => 'operator']);
 
-        $this->actingAs($operator)->get('/operator/clipers-combo', ['X-Clips-Refresh' => 'true'])
+        $this->actingAsAssignedOperator($operator)->get('/operator/clipers-combo', ['X-Clips-Refresh' => 'true'])
             ->assertOk()
             ->assertSee('Još nema klipova')
             ->assertDontSee('id="operator-shell"', false);
@@ -68,7 +68,7 @@ class OperatorClipRefreshTest extends TestCase
             'type' => ClipType::Goal, 'team_name' => 'Spain', 'player_name' => 'Unrelated player', 'rating' => 9,
         ]);
 
-        $this->actingAs($operator)
+        $this->actingAsAssignedOperator($operator)
             ->get('/operator/clipers-combo?search=Matching&type=goal&team=Spain&rating=8&page=2', ['X-Clips-Refresh' => 'true'])
             ->assertOk()
             ->assertSee('Klipovi za obradu: 9')
@@ -90,7 +90,7 @@ class OperatorClipRefreshTest extends TestCase
         Clip::factory()->create(['type' => ClipType::Goal, 'status' => ClipStatus::Approved, 'player_name' => 'Approved player']);
         Clip::factory()->create(['type' => ClipType::Goal, 'status' => ClipStatus::Declined, 'player_name' => 'Declined player']);
 
-        $this->actingAs($operator)->get('/operator/clipers-combo', ['X-Clips-Refresh' => 'true'])
+        $this->actingAsAssignedOperator($operator)->get('/operator/clipers-combo', ['X-Clips-Refresh' => 'true'])
             ->assertOk()
             ->assertSee('Pending player')
             ->assertDontSee('Approved player')
@@ -112,7 +112,7 @@ class OperatorClipRefreshTest extends TestCase
 
     public function test_refresh_header_on_other_sections_returns_the_full_page(): void
     {
-        $this->actingAs(User::factory()->create(['role' => 'operator']))
+        $this->actingAsAssignedOperator(User::factory()->create(['role' => 'operator']))
             ->get('/operator/profile', ['X-Clips-Refresh' => 'true'])
             ->assertOk()
             ->assertSee('id="operator-shell"', false)

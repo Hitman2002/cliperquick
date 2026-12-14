@@ -25,7 +25,7 @@ class OperatorStorageTest extends TestCase
         $clip = Clip::factory()->for($event)->create(['status' => ClipStatus::Approved]);
         $clip->update(['video_path' => "final_highlights/events/event-{$event->id}/clip-{$clip->id}/final-0123456789abcdef.mp4"]);
 
-        $this->actingAs($operator)->get(route('operator.storage.show', $event))
+        $this->actingAsAssignedOperator($operator)->get(route('operator.storage.show', $event))
             ->assertOk()
             ->assertSee('Pusti klip')
             ->assertSee(route('operator.clips.video', $clip))
@@ -44,7 +44,7 @@ class OperatorStorageTest extends TestCase
             'team_name' => 'Newcastle United',
         ]);
 
-        $this->actingAs($operator)->get(route('operator.workspace', ['section' => 'clipers-combo']))
+        $this->actingAsAssignedOperator($operator)->get(route('operator.workspace', ['section' => 'clipers-combo']))
             ->assertOk()->assertSee('Joelinton');
         $this->get(route('operator.workspace', ['section' => 'storage-box']))
             ->assertOk()->assertDontSee('Crystal Palace – Newcastle United');
@@ -83,7 +83,7 @@ class OperatorStorageTest extends TestCase
         ]);
         Storage::disk('local')->put($replay->video_path, '#EXTM3U');
 
-        $this->actingAs($operator)->get(route('operator.storage.show', $event))
+        $this->actingAsAssignedOperator($operator)->get(route('operator.storage.show', $event))
             ->assertOk()
             ->assertSee('Approved Player')
             ->assertSee('Replay Player')

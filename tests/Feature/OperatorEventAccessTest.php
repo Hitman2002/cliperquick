@@ -72,7 +72,7 @@ class OperatorEventAccessTest extends TestCase
         $this->assertDatabaseCount('events', 1);
     }
 
-    public function test_unrestricted_operator_can_still_see_all_events(): void
+    public function test_operator_without_assignment_cannot_see_events(): void
     {
         Http::fake();
 
@@ -82,8 +82,8 @@ class OperatorEventAccessTest extends TestCase
 
         $this->actingAs($operator)->get(route('operator.workspace', ['section' => 'events']))
             ->assertOk()
-            ->assertViewHas('events', fn ($events) => $events->pluck('id')->sort()->values()->all() === [$firstEvent->id, $secondEvent->id]);
-        $this->get(route('operator.events.show', $firstEvent))->assertOk();
-        $this->get(route('operator.events.show', $secondEvent))->assertOk();
+            ->assertViewHas('events', fn ($events) => $events->isEmpty());
+        $this->get(route('operator.events.show', $firstEvent))->assertNotFound();
+        $this->get(route('operator.events.show', $secondEvent))->assertNotFound();
     }
 }

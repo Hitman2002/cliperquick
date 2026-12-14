@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 
@@ -90,6 +91,11 @@ class Event extends Model
         return $this->hasMany(Clip::class);
     }
 
+    public function operators(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'event_user');
+    }
+
     public function streamcutHighlights(): HasMany
     {
         return $this->hasMany(StreamcutHighlight::class);
@@ -149,8 +155,9 @@ class Event extends Model
     #[Scope]
     protected function visibleTo(Builder $query, User $user): void
     {
-        if ($user->allowed_event_id !== null) {
-            $query->whereKey($user->allowed_event_id);
+        $allowedEventIds = $user->allowedEventIds();
+        if ($allowedEventIds !== [] || in_array($user->role, ['operator', 'stream_operator'], true)) {
+            $query->whereKey($allowedEventIds);
         }
     }
 

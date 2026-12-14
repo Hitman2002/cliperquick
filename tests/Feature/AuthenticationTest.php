@@ -145,13 +145,13 @@ class AuthenticationTest extends TestCase
                 ->assertOk()
                 ->assertSee('aria-current="page"', false)
                 ->assertDontSee('title="Profile"', false)
-                ->assertSee('title="Settings"', false);
+                ->assertDontSee('title="Settings"', false);
         }
 
         $this->actingAs($operator)->get('/operator/profile')
             ->assertOk()
             ->assertSee($operator->email);
-        $this->actingAs($operator)->get('/operator/settings')->assertOk();
+        $this->actingAs($operator)->get('/operator/settings')->assertNotFound();
         $this->actingAs($operator)->get('/operator/unknown')->assertNotFound();
     }
 
