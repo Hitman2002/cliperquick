@@ -51,7 +51,9 @@ const selectCard = (card) => {
 
 document.addEventListener('keydown', async (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
-    if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], [role="textbox"]')) return;
+    if (event.target instanceof Element
+        && event.target.closest('input, textarea, select, [contenteditable], [role="textbox"]')
+        && !event.target.closest('[data-monitor-seek]')) return;
 
     const card = monitorCards.find((monitorCard) => monitorCard.dataset.monitorSlot === event.key);
     if (card) {
