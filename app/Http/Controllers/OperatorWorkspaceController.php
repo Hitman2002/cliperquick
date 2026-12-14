@@ -27,12 +27,17 @@ class OperatorWorkspaceController extends Controller
         ];
 
         if ($section === 'live-monitoring') {
-            $data['monitorStreams'] = Stream::query()
-                ->where('user_id', $request->user()->id)
-                ->orderBy('name')
+            $data['monitorSlots'] = $request->user()->liveMonitoringEvents()
+                ->with('stream')
                 ->get()
-                ->filter(fn (Stream $stream): bool => $stream->protocol === 'hls' || ($stream->protocol === 'srt' && $stream->srtPath() !== null))
-                ->values();
+                ->mapWithKeys(function (Event $event): array {
+                    $stream = $event->stream;
+                    $url = $event->stream_url ?: ($stream?->protocol === 'srt'
+                        ? ($stream->srtPath() ? $stream->localHlsPreviewUrl($stream->srtPath()) : null)
+                        : ($stream?->protocol === 'hls' ? $stream->url : null));
+
+                    return [(int) $event->pivot->slot => ['event' => $event, 'url' => $url]];
+                });
         }
 
         if ($section === 'events') {

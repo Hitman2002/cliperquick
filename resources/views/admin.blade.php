@@ -19,6 +19,7 @@
             <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#6b84b3]">Administracija</p>
             <h1 class="mt-2 text-3xl font-bold text-[#102447]">Događaji i video izvori</h1>
             <p class="mt-2 text-sm text-slate-500">HLS URL za svaki događaj podešava se ovde.</p>
+            <a href="{{ route('admin.live-monitoring.index') }}" class="mt-4 inline-flex rounded-lg bg-[#102447] px-4 py-2 text-sm font-semibold text-white hover:bg-[#203a65]">Dodela LiveMonitoring eventa →</a>
         </div>
 
         @if (session('status'))<div role="status" class="mb-5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{{ session('status') }}</div>@endif

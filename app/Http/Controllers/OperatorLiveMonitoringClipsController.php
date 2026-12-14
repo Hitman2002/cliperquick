@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\ClipStatus;
 use App\Models\Clip;
 use App\Models\Event;
-use App\Models\Stream;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,27 +13,16 @@ class OperatorLiveMonitoringClipsController extends Controller
 {
     public function __invoke(Request $request): JsonResponse
     {
-        $streamIds = Stream::query()
-            ->where('user_id', $request->user()->id)
-            ->orderBy('name')
-            ->get()
-            ->filter(fn (Stream $stream): bool => $stream->protocol === 'hls' || ($stream->protocol === 'srt' && $stream->srtPath() !== null))
-            ->take(4)
-            ->pluck('id');
+        $eventIds = $request->user()->liveMonitoringEvents()->pluck('events.id');
 
-        if ($streamIds->isEmpty()) {
+        if ($eventIds->isEmpty()) {
             return response()->json(['clips' => []]);
         }
 
         $clips = Clip::query()
-            ->visibleTo($request->user())
+            ->whereIn('event_id', $eventIds)
             ->whereIn('status', [ClipStatus::Pending, ClipStatus::Approved])
             ->mainReplayOrManual()
-            ->whereHas('event', fn ($query) => $query->where(fn ($events) => $events
-                ->whereIn('streamcut_stream_id', $streamIds)
-                ->orWhere(fn ($hlsEvents) => $hlsEvents
-                    ->whereNull('streamcut_stream_id')
-                    ->whereIn('stream_id', $streamIds))))
             ->with(['event:id,stream_id,streamcut_stream_id,stream_url', 'streamcutHighlight:id,clip_id,payload'])
             ->orderByDesc('occurred_at')
             ->limit(200)
@@ -43,7 +31,6 @@ class OperatorLiveMonitoringClipsController extends Controller
         return response()->json(['clips' => $clips->map(function (Clip $clip): array {
             /** @var Event $event */
             $event = $clip->event;
-            $streamId = $event->streamcut_stream_id ?? $event->stream_id;
             $payload = $clip->streamcutHighlight?->payload ?? [];
             $hasMatchingSource = $clip->source_video_url && $clip->source_video_url === $event->stream_url;
             $startEpoch = filled($payload['inUtc'] ?? null)
@@ -58,7 +45,7 @@ class OperatorLiveMonitoringClipsController extends Controller
 
             return [
                 'id' => $clip->id,
-                'streamId' => $streamId,
+                'eventId' => $event->id,
                 'approved' => $clip->status === ClipStatus::Approved,
                 'startEpoch' => $startEpoch,
                 'endEpoch' => $endEpoch,

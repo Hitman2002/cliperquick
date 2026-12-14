@@ -122,9 +122,9 @@ monitorCards.forEach((card) => {
     const markers = card.querySelector('[data-monitor-markers]');
     const ticks = [...card.querySelectorAll('[data-monitor-tick]')];
     const markerElements = new Map();
-    const pointStorageKey = `live-monitor-points:${card.dataset.streamId}`;
+    const pointStorageKey = `live-monitor-points:event:${card.dataset.eventId}`;
     let manualPoints = [];
-    if (card.dataset.streamId) {
+    if (card.dataset.eventId) {
         try {
             const storedPoints = JSON.parse(window.localStorage.getItem(pointStorageKey) ?? '[]');
             if (Array.isArray(storedPoints)) {
@@ -187,7 +187,7 @@ monitorCards.forEach((card) => {
             addMarker('preview', 42, 'Gol (primer)');
         };
 
-        if (!range || !card.dataset.streamId || range.end <= range.start) {
+        if (!range || !card.dataset.eventId || range.end <= range.start) {
             addPreviewMarker();
             removeOldMarkers();
             return;
@@ -200,7 +200,7 @@ monitorCards.forEach((card) => {
         }
 
         const labels = [];
-        incomingClips.filter((clip) => String(clip.streamId) === card.dataset.streamId).forEach((clip) => {
+        incomingClips.filter((clip) => String(clip.eventId) === card.dataset.eventId).forEach((clip) => {
             let start;
             let end;
 
@@ -296,7 +296,7 @@ monitorCards.forEach((card) => {
     };
 
     card.addPoint = () => {
-        if (!card.dataset.streamId || video.readyState < HTMLMediaElement.HAVE_METADATA || !seekableRange()) return;
+        if (!card.dataset.eventId || video.readyState < HTMLMediaElement.HAVE_METADATA || !seekableRange()) return;
 
         const playingDate = isLiveSource() ? mediaPlayingDate(video, hls) : null;
         const epoch = isLiveSource() ? (playingDate?.getTime() ?? (timeAnchor

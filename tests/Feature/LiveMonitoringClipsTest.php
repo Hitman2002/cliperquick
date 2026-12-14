@@ -15,14 +15,20 @@ class LiveMonitoringClipsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_live_manager_receives_external_clip_times_only_for_displayed_streams(): void
+    public function test_live_manager_receives_external_clip_times_only_for_assigned_events(): void
     {
         $manager = User::factory()->create(['role' => 'live_manager']);
-        $ownStream = Stream::query()->create(['user_id' => $manager->id, 'name' => 'A', 'protocol' => 'hls', 'url' => 'https://example.test/a.m3u8']);
-        $otherStream = Stream::query()->create(['user_id' => User::factory()->create()->id, 'name' => 'B', 'protocol' => 'hls', 'url' => 'https://example.test/b.m3u8']);
-        $ownEvent = Event::factory()->create(['stream_id' => $ownStream->id, 'stream_url' => $ownStream->url]);
-        $otherEvent = Event::factory()->create(['stream_id' => $otherStream->id, 'stream_url' => $otherStream->url]);
-        $clip = Clip::factory()->create(['event_id' => $ownEvent->id, 'status' => ClipStatus::Pending, 'source_video_url' => $ownStream->url]);
+        $stream = Stream::query()->create(['user_id' => User::factory()->create()->id, 'name' => 'A', 'protocol' => 'hls', 'url' => 'https://example.test/a.m3u8']);
+        $ownEvent = Event::factory()->create(['stream_id' => $stream->id, 'stream_url' => $stream->url]);
+        $otherEvent = Event::factory()->create(['stream_id' => $stream->id, 'stream_url' => $stream->url]);
+        $extraEvents = Event::factory()->count(3)->create();
+        $manager->liveMonitoringEvents()->sync([
+            $ownEvent->id => ['slot' => 1],
+            $extraEvents[0]->id => ['slot' => 2],
+            $extraEvents[1]->id => ['slot' => 3],
+            $extraEvents[2]->id => ['slot' => 4],
+        ]);
+        $clip = Clip::factory()->create(['event_id' => $ownEvent->id, 'status' => ClipStatus::Pending, 'source_video_url' => $stream->url]);
         Clip::factory()->create(['event_id' => $otherEvent->id, 'status' => ClipStatus::Pending]);
         Clip::factory()->create(['event_id' => $ownEvent->id, 'status' => ClipStatus::Declined]);
 
@@ -45,7 +51,7 @@ class LiveMonitoringClipsTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'clips')
             ->assertJsonPath('clips.0.id', $clip->id)
-            ->assertJsonPath('clips.0.streamId', $ownStream->id)
+            ->assertJsonPath('clips.0.eventId', $ownEvent->id)
             ->assertJsonPath('clips.0.approved', false)
             ->assertJsonPath('clips.0.startEpoch', 1797249600000)
             ->assertJsonPath('clips.0.endEpoch', 1797249608000)

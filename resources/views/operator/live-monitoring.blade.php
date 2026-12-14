@@ -1,14 +1,14 @@
 <div class="mx-auto max-w-[1600px] pb-8 text-white lg:h-[calc(100dvh-3rem)] lg:pb-0" data-live-monitoring data-clips-url="{{ route('operator.live-monitoring.clips') }}">
     <div class="grid gap-4 lg:h-full lg:min-h-0 lg:grid-cols-2 lg:grid-rows-2">
         @for ($slot = 1; $slot <= 4; $slot++)
-            @php($assignedStream = $monitorStreams->get($slot - 1))
-            @php($monitorUrl = $assignedStream ? ($assignedStream->protocol === 'srt' ? $assignedStream->localHlsPreviewUrl($assignedStream->srtPath()) : $assignedStream->url) : null)
-            <section data-live-monitor-card data-monitor-slot="{{ $slot }}" @if ($assignedStream) data-stream-id="{{ $assignedStream->id }}" @endif @if ($monitorUrl) data-monitor-url="{{ $monitorUrl }}" @endif class="min-w-0 overflow-hidden rounded-2xl border border-[#4d3d63] bg-[#120d1c]/95 shadow-[0_12px_35px_rgba(0,0,0,0.4)] lg:flex lg:min-h-0 lg:flex-col" aria-label="Stream {{ $slot }}">
+            @php($assignment = $monitorSlots->get($slot))
+            @php($monitorUrl = $assignment['url'] ?? null)
+            <section data-live-monitor-card data-monitor-slot="{{ $slot }}" @if ($assignment) data-event-id="{{ $assignment['event']->id }}" @endif @if ($monitorUrl) data-monitor-url="{{ $monitorUrl }}" @endif class="min-w-0 overflow-hidden rounded-2xl border border-[#4d3d63] bg-[#120d1c]/95 shadow-[0_12px_35px_rgba(0,0,0,0.4)] lg:flex lg:min-h-0 lg:flex-col" aria-label="Stream {{ $slot }}{{ $assignment ? ': '.$assignment['event']->home_team.' — '.$assignment['event']->away_team : '' }}">
                 <div data-monitor-frame class="relative m-3 aspect-video overflow-hidden rounded-xl border border-[#4b405b] bg-black lg:m-2 lg:min-h-0 lg:flex-1 lg:aspect-auto">
                     <video data-monitor-video hidden muted loop playsinline preload="none" class="absolute inset-0 h-full w-full object-contain" aria-label="Video streama {{ $slot }}"></video>
                     <div data-monitor-placeholder class="absolute inset-0 flex flex-col items-center justify-center gap-2 px-5 text-center">
                         <span class="text-3xl text-[#c8ff45]" aria-hidden="true">◉</span>
-                        <p class="text-sm font-semibold">{{ $assignedStream ? 'Učitavanje streama' : 'Nema dodeljenog streama' }}</p>
+                        <p class="text-sm font-semibold">{{ $monitorUrl ? 'Učitavanje streama' : ($assignment ? 'Event nema video izvor' : 'Nema dodeljenog eventa') }}</p>
                     </div>
                     <button data-monitor-select type="button" aria-label="Izaberi stream {{ $slot }}" aria-keyshortcuts="{{ $slot }}" aria-pressed="false" class="absolute inset-0 z-10 w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#c8ff45]"></button>
                     <div data-monitor-controls class="absolute bottom-2 left-1/2 z-20 hidden -translate-x-1/2 items-center gap-1 rounded-xl border border-[#5c426e] bg-[#171120]/95 px-2 py-1 text-[#f0eafa] shadow-[0_8px_20px_#0009] backdrop-blur-sm">

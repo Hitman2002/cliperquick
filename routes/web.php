@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminEventController;
+use App\Http\Controllers\AdminLiveMonitoringController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MimirTestModeController;
 use App\Http\Controllers\OperatorClipController;
@@ -132,6 +133,12 @@ Route::middleware('auth')->group(function () {
             ->name('operator.settings.mimir-test-mode.update');
     });
     Route::get('/admin', [AdminEventController::class, 'index'])->middleware('role:admin')->name('admin');
+    Route::get('/admin/live-monitoring', [AdminLiveMonitoringController::class, 'index'])
+        ->middleware('role:admin')
+        ->name('admin.live-monitoring.index');
+    Route::post('/admin/live-monitoring', [AdminLiveMonitoringController::class, 'store'])
+        ->middleware('role:admin')
+        ->name('admin.live-monitoring.store');
     Route::patch('/admin/events/{event}/stream', [AdminEventController::class, 'updateStream'])
         ->middleware('role:admin')
         ->name('admin.events.stream.update');
