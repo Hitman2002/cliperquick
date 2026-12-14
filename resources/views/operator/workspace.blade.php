@@ -52,7 +52,7 @@
                     </div>
                     <div class="grid gap-1 py-5 sm:grid-cols-[160px_minmax(0,1fr)] sm:items-center">
                         <dt class="text-sm text-[#bcb4ca]">Uloga</dt>
-                        <dd><span class="inline-flex rounded-lg border border-[#c8ff45]/25 bg-[#c8ff45]/10 px-2.5 py-1 text-sm font-semibold text-[#d5ff62]">Operator</span></dd>
+                        <dd><span class="inline-flex rounded-lg border border-[#c8ff45]/25 bg-[#c8ff45]/10 px-2.5 py-1 text-sm font-semibold text-[#d5ff62]">{{ auth()->user()->roleLabel() }}</span></dd>
                     </div>
                 </dl>
             </section>

@@ -17,6 +17,22 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    public function isWorkspaceUser(): bool
+    {
+        return in_array($this->role, ['operator', 'live_manager', 'stream_operator'], true);
+    }
+
+    public function roleLabel(): string
+    {
+        return match ($this->role) {
+            'admin' => 'Administrator',
+            'operator' => 'Operator',
+            'live_manager' => 'Live Manager',
+            'stream_operator' => 'Operator prenosa',
+            default => $this->role,
+        };
+    }
+
     /**
      * Get the attributes that should be cast.
      *

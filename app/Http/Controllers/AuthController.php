@@ -34,8 +34,8 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         return redirect()->route(
-            $request->user()->role === 'operator' ? 'operator.workspace' : 'dashboard',
-            $request->user()->role === 'operator' ? ['section' => 'events'] : [],
+            $request->user()->isWorkspaceUser() ? 'operator.workspace' : 'dashboard',
+            $request->user()->isWorkspaceUser() ? ['section' => 'events'] : [],
         );
     }
 

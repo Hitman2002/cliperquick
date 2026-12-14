@@ -31,100 +31,100 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
-    Route::get('/dashboard', fn () => auth()->user()->role === 'operator'
+    Route::get('/dashboard', fn () => auth()->user()->isWorkspaceUser()
         ? redirect()->route('operator.workspace', ['section' => 'events'])
         : view('dashboard'))->name('dashboard');
     Route::middleware('operator.event-access')->group(function () {
         Route::post('/operator/events', [OperatorEventController::class, 'store'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.events.store');
         Route::patch('/operator/events/{event}', [OperatorEventController::class, 'update'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.events.update');
         Route::get('/operator/sports-search', SportsDataSearchController::class)
-            ->middleware(['role:operator', 'throttle:30,1'])
+            ->middleware(['role:operator,live_manager,stream_operator', 'throttle:30,1'])
             ->name('operator.sports.search');
         Route::get('/operator/events/{event}', [OperatorEventController::class, 'show'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.events.show');
         Route::get('/operator/events/{event}/live-score', [OperatorEventController::class, 'liveScore'])
-            ->middleware(['role:operator', 'throttle:30,1'])
+            ->middleware(['role:operator,live_manager,stream_operator', 'throttle:30,1'])
             ->name('operator.events.live-score');
         Route::get('/operator/events/{event}/recording.mp4', [OperatorEventController::class, 'recording'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.events.recording');
         Route::get('/operator/storage-box/{event}', [OperatorStorageController::class, 'show'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.storage.show');
         Route::get('/operator/events/{event}/players', [OperatorEventController::class, 'players'])
-            ->middleware(['role:operator', 'throttle:30,1'])
+            ->middleware(['role:operator,live_manager,stream_operator', 'throttle:30,1'])
             ->name('operator.events.players');
         Route::post('/operator/events/{event}/streamcut-kickoff', StreamcutKickoffController::class)
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.events.streamcut-kickoff');
         Route::post('/operator/events/{event}/scoreboard-sync', ScoreboardSyncController::class)
-            ->middleware(['role:operator', 'throttle:10,1'])
+            ->middleware(['role:operator,live_manager,stream_operator', 'throttle:10,1'])
             ->name('operator.events.scoreboard-sync');
         Route::post('/operator/events/{event}/clips', [OperatorEventController::class, 'storeClip'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.events.clips.store');
         Route::get('/operator/events/{event}/clips/{clip}/status', [OperatorEventController::class, 'clipStatus'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.events.clips.status');
         Route::post('/operator/streams', [OperatorStreamController::class, 'store'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.streams.store');
         Route::get('/operator/clips/{clip}', [OperatorClipController::class, 'show'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.clips.show');
         Route::get('/operator/clips/{clip}/video', [OperatorClipController::class, 'video'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.clips.video');
         Route::get('/operator/clips/{clip}/video/{file}', [OperatorClipController::class, 'videoHls'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.clips.video.hls');
         Route::get('/operator/clips/{clip}/poster', [OperatorClipController::class, 'poster'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.clips.poster');
         Route::post('/operator/clips/{clip}/context', [OperatorClipController::class, 'context'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.clips.context');
         Route::get('/operator/clips/{clip}/context-video', [OperatorClipController::class, 'contextVideo'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.clips.context.video');
         Route::get('/operator/clips/{clip}/context-video/{file}', [OperatorClipController::class, 'contextHls'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.clips.context.hls');
         Route::get('/operator/clips/{clip}/proxy-video/{file}', [OperatorClipController::class, 'proxyHls'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.clips.proxy.hls');
         Route::get('/operator/clips/{clip}/players', [OperatorClipController::class, 'players'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.clips.players');
         Route::get('/operator/clips/{clip}/tags', [OperatorClipController::class, 'tags'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.clips.tags');
         Route::patch('/operator/clips/{clip}', [OperatorClipController::class, 'update'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.clips.update');
         Route::patch('/operator/clips/{clip}/metadata', [OperatorClipController::class, 'updateMetadata'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.clips.metadata.update');
         Route::delete('/operator/clips/{clip}', [OperatorClipController::class, 'destroy'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.clips.destroy');
         Route::patch('/operator/clips/{clip}/approve', [OperatorClipController::class, 'approve'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.clips.approve');
         Route::patch('/operator/clips/{clip}/decline', [OperatorClipController::class, 'decline'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.clips.decline');
         Route::get('/operator/{section?}', OperatorWorkspaceController::class)
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->where('section', 'events|clipers-combo|storage-box|streams|profile|settings')
             ->name('operator.workspace');
         Route::patch('/operator/settings/mimir-test-mode', [MimirTestModeController::class, 'update'])
-            ->middleware('role:operator')
+            ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.settings.mimir-test-mode.update');
     });
     Route::get('/admin', [AdminEventController::class, 'index'])->middleware('role:admin')->name('admin');

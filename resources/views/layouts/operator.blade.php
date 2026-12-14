@@ -25,7 +25,7 @@
                     <img src="{{ asset('cliperquick-logo-speed-lines.png') }}" alt="CliperQuick" class="sidebar-label h-10 w-36 object-cover object-center">
                     <span class="sidebar-collapsed-logo hidden h-9 w-9 items-center justify-center rounded-xl bg-[#d5ff62] text-base font-black italic text-[#171321]">C</span>
                 </button>
-                <span class="sidebar-mobile-role rounded-full border border-white/15 px-2 py-1 text-[10px] font-semibold uppercase tracking-widest text-[#b6adc4] md:hidden">Operator</span>
+                <span class="sidebar-mobile-role rounded-full border border-white/15 px-2 py-1 text-[10px] font-semibold uppercase tracking-widest text-[#b6adc4] md:hidden">{{ auth()->user()->roleLabel() }}</span>
             </div>
 
             <div class="sidebar-section-heading hidden px-4 pb-5 md:block">
@@ -57,7 +57,7 @@
                 <div id="sidebar-profile-wrap" class="relative">
                     <button id="sidebar-profile-toggle" type="button" aria-expanded="false" aria-controls="sidebar-profile-menu" aria-label="Meni profila" class="sidebar-user flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c8ff45]">
                         <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#6c55e9] text-xs font-bold">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>
-                        <span class="sidebar-label min-w-0 flex-1"><span class="block truncate text-xs font-semibold">{{ auth()->user()->name }}</span><span class="block text-[11px] text-[#a99abb]">Operator</span></span>
+                        <span class="sidebar-label min-w-0 flex-1"><span class="block truncate text-xs font-semibold">{{ auth()->user()->name }}</span><span class="block text-[11px] text-[#a99abb]">{{ auth()->user()->roleLabel() }}</span></span>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="sidebar-label h-4 w-4 shrink-0 text-[#a99abb]" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
                     </button>
                     <div id="sidebar-profile-menu" class="sidebar-profile-menu absolute bottom-full left-0 z-50 mb-2 hidden w-full min-w-44 rounded-xl border border-white/15 bg-[#21182f] p-1.5 text-sm shadow-[0_16px_40px_rgba(0,0,0,0.55)]" aria-label="Opcije naloga">

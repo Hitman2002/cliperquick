@@ -57,6 +57,33 @@ class AuthenticationTest extends TestCase
         $this->actingAs($operator)->get('/admin')->assertForbidden();
     }
 
+    public function test_live_manager_logs_in_to_existing_workspace_and_uses_operator_sections(): void
+    {
+        $liveManager = User::factory()->create(['role' => 'live_manager', 'password' => 'Password123!']);
+
+        $this->post('/login', ['email' => $liveManager->email, 'password' => 'Password123!'])
+            ->assertRedirect('/operator/events');
+
+        $this->assertAuthenticatedAs($liveManager);
+        $this->get('/dashboard')->assertRedirect('/operator/events');
+        $this->get('/operator/events')->assertOk()->assertSee('Live Manager');
+        $this->get('/operator/streams')->assertOk();
+        $this->get('/operator/profile')->assertOk()->assertSee('Live Manager');
+        $this->get('/admin')->assertForbidden();
+    }
+
+    public function test_stream_operator_logs_in_to_existing_workspace_without_admin_access(): void
+    {
+        $streamOperator = User::factory()->create(['role' => 'stream_operator', 'password' => 'Password123!']);
+
+        $this->post('/login', ['email' => $streamOperator->email, 'password' => 'Password123!'])
+            ->assertRedirect('/operator/events');
+
+        $this->assertAuthenticatedAs($streamOperator);
+        $this->get('/operator/events')->assertOk()->assertSee('Operator prenosa');
+        $this->get('/admin')->assertForbidden();
+    }
+
     public function test_wrong_password_is_rejected_and_logout_ends_session(): void
     {
         $user = User::factory()->create(['password' => 'Password123!']);
