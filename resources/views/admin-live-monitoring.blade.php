@@ -33,6 +33,9 @@
                                 <span class="rounded-md border border-white/10 bg-[#171120] px-2 py-0.5 text-[10px] font-bold text-[#bcb4ca]">#{{ $event->id }}</span>
                             </span>
                             <span class="mt-2 block text-sm font-bold text-white">{{ $event->home_team }} — {{ $event->away_team }}</span>
+                            @if ($assignedTo->has($event->id))
+                                <span class="mt-2 block text-xs font-semibold text-[#c8ff45]">Dodeljen: {{ $assignedTo->get($event->id) }}</span>
+                            @endif
                             <span class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#bcb4ca]">
                                 <span>{{ $event->kickoff_at->format('d.m.Y. H:i') }}</span>
                                 <span>· {{ $event->status->label() }}</span>
@@ -74,7 +77,7 @@
         <dialog data-manager-dialog class="m-auto w-[min(34rem,calc(100%-2rem))] rounded-2xl border border-[#5c426e] bg-[#171120] p-0 text-white shadow-2xl backdrop:bg-black/75">
             <div class="border-b border-white/10 px-6 py-5">
                 <div class="flex items-start justify-between gap-4">
-                    <div><h2 class="text-xl font-bold text-white">Dodeli četiri eventa</h2><p class="mt-1 text-sm text-[#bcb4ca]">Izaberite Live Manager nalog. Postojeća dodela tog naloga biće zamenjena.</p></div>
+                    <div><h2 class="text-xl font-bold text-white">Dodeli četiri eventa</h2><p class="mt-1 text-sm text-[#bcb4ca]">Postojeća dodela izabranog naloga biće zamenjena. Zauzeti streamovi se premeštaju sa prethodnog naloga.</p></div>
                     <button data-close-dialog type="button" aria-label="Zatvori" class="rounded-lg px-2 text-2xl text-[#bcb4ca] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#c8ff45]">×</button>
                 </div>
                 <ol data-selected-events class="mt-4 grid gap-1 pl-5 text-xs text-[#e6deef] sm:grid-cols-2"></ol>

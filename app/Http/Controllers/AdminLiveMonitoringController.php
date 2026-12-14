@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class AdminLiveMonitoringController extends Controller
@@ -16,6 +17,12 @@ class AdminLiveMonitoringController extends Controller
     {
         $sections = OperatorWorkspaceController::sections();
 
+        $managers = User::query()
+            ->where('role', 'live_manager')
+            ->with('liveMonitoringEvents:id,home_team,away_team')
+            ->orderBy('name')
+            ->get(['id', 'name', 'email']);
+
         return view('admin-live-monitoring', [
             'section' => 'admin-live-monitoring',
             'sections' => $sections,
@@ -23,11 +30,10 @@ class AdminLiveMonitoringController extends Controller
             'events' => Event::query()
                 ->orderByDesc('kickoff_at')
                 ->get(['id', 'competition', 'home_team', 'away_team', 'status', 'kickoff_at', 'stream_url', 'stream_id']),
-            'managers' => User::query()
-                ->where('role', 'live_manager')
-                ->with('liveMonitoringEvents:id,home_team,away_team')
-                ->orderBy('name')
-                ->get(['id', 'name', 'email']),
+            'managers' => $managers,
+            'assignedTo' => $managers->flatMap(fn (User $manager) => $manager->liveMonitoringEvents->mapWithKeys(
+                fn (Event $event) => [$event->id => $manager->name]
+            )),
         ]);
     }
 
@@ -46,11 +52,50 @@ class AdminLiveMonitoringController extends Controller
         }
 
         DB::transaction(function () use ($manager, $assignments): void {
+            DB::table('users')->where('role', 'live_manager')->orderBy('id')->lockForUpdate()->get(['id']);
+            $selectedEvents = Event::query()->with('stream:id,url')->whereKey(array_keys($assignments))->lockForUpdate()->get();
+            $selectedKeys = [];
+
+            foreach ($selectedEvents as $event) {
+                $keys = $this->sourceKeys($event);
+
+                if (array_intersect($keys, $selectedKeys)) {
+                    throw ValidationException::withMessages(['event_ids' => 'Izabrani eventi koriste isti video izvor. Izaberite četiri različita streama.']);
+                }
+
+                $selectedKeys = array_merge($selectedKeys, $keys);
+            }
+
+            $assignedEvents = Event::query()->with('stream:id,url')
+                ->whereKey(DB::table('live_monitor_assignments')->pluck('event_id'))
+                ->get();
+            $conflictingIds = $assignedEvents->filter(
+                fn (Event $event): bool => (bool) array_intersect($this->sourceKeys($event), $selectedKeys)
+            )->pluck('id')->all();
+
+            DB::table('live_monitor_assignments')->whereIn('event_id', $conflictingIds)->delete();
             $manager->liveMonitoringEvents()->detach();
             $manager->liveMonitoringEvents()->attach($assignments);
         });
 
         return redirect()->route('admin.live-monitoring.index')
             ->with('status', 'Četiri eventa su dodeljena nalogu '.$manager->name.'.');
+    }
+
+    /** @return list<string> */
+    private function sourceKeys(Event $event): array
+    {
+        $keys = ['event:'.$event->id];
+
+        if ($event->stream_id !== null) {
+            $keys[] = 'stream:'.$event->stream_id;
+        }
+
+        $url = $event->stream_url ?: $event->stream?->url;
+        if ($url) {
+            $keys[] = 'url:'.trim($url);
+        }
+
+        return $keys;
     }
 }
