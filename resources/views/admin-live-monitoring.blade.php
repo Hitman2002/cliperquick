@@ -2,11 +2,7 @@
 
 @section('content')
     <div data-admin-live-monitoring class="w-full pb-8 text-white">
-        <div class="mb-7 flex flex-wrap items-start justify-between gap-4">
-            <div>
-                <h1 class="mt-2 text-3xl font-bold text-white">Dodela eventa za četiri streama</h1>
-                <p class="mt-2 text-sm text-[#bcb4ca]">Zadržite klik na prvom eventu, zatim izaberite još tri. Izaberite Live Manager nalog u prozoru koji se otvori.</p>
-            </div>
+        <div class="mb-4 flex justify-end">
             <a href="{{ route('admin') }}" class="rounded-xl border border-[#c8ff45]/35 bg-[#c8ff45]/10 px-4 py-2 text-sm font-semibold text-[#d5ff62] transition hover:bg-[#c8ff45]/20 focus-visible:outline-2 focus-visible:outline-[#c8ff45]">← Podešavanja eventa</a>
         </div>
 
