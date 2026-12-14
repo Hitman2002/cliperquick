@@ -3,14 +3,31 @@
 namespace App\Http\Controllers;
 
 use App\Models\Event;
+use App\Models\MimirStream;
+use App\Models\Stream;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class AdminEventController extends Controller
 {
     public function index(): RedirectResponse
     {
-        return redirect()->route('operator.workspace', ['section' => 'events']);
+        return redirect()->route('admin.events.create');
+    }
+
+    public function create(): View
+    {
+        $sections = OperatorWorkspaceController::sections();
+
+        return view('admin-event-create', [
+            'section' => 'admin-event-create',
+            'sections' => $sections,
+            'current' => $sections['admin-event-create'],
+            'eventStreams' => Stream::query()->orderBy('name')->get(['id', 'name', 'protocol', 'url']),
+            'receivedMp4s' => MimirStream::query()->whereNotNull('url')->where('url', 'like', '%.mp4%')->latest('id')->limit(30)->get(['mimir_id', 'url']),
+            'receivedHls' => MimirStream::query()->whereNotNull('playlist_url')->latest('id')->limit(30)->get(['mimir_id', 'playlist_url']),
+        ]);
     }
 
     public function updateStream(Request $request, Event $event): RedirectResponse

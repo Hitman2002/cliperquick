@@ -133,6 +133,9 @@ Route::middleware('auth')->group(function () {
             ->name('operator.settings.mimir-test-mode.update');
     });
     Route::get('/admin', [AdminEventController::class, 'index'])->middleware('role:admin')->name('admin');
+    Route::get('/admin/events/create', [AdminEventController::class, 'create'])
+        ->middleware('role:admin')
+        ->name('admin.events.create');
     Route::get('/admin/live-monitoring', [AdminLiveMonitoringController::class, 'index'])
         ->middleware('role:admin')
         ->name('admin.live-monitoring.index');

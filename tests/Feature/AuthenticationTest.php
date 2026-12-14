@@ -29,11 +29,14 @@ class AuthenticationTest extends TestCase
         $this->assertAuthenticatedAs($admin);
         $this->get('/dashboard')->assertRedirect('/operator/events');
         $this->get('/operator/events')->assertOk()
-            ->assertDontSee('title="Admin eventi"', false)
-            ->assertSee('Kreiraj event')
-            ->assertSee('Direktan HLS URL')
+            ->assertSee('title="Events"', false)
+            ->assertSee('title="Kreiraj event"', false)
             ->assertSee('title="Dodela streamova"', false);
-        $this->get('/admin')->assertRedirect('/operator/events');
+        $this->get(route('admin.events.create'))->assertOk()
+            ->assertSee('data-event-form', false)
+            ->assertSee('Direktan HLS URL')
+            ->assertSee('aria-current="page"', false);
+        $this->get('/admin')->assertRedirect(route('admin.events.create'));
         $this->get('/admin/live-monitoring')->assertOk()
             ->assertSee('id="operator-navigation"', false)
             ->assertSee('aria-current="page"', false);
@@ -64,6 +67,7 @@ class AuthenticationTest extends TestCase
         $this->actingAs($operator)->get('/dashboard')->assertRedirect('/operator/events');
         $this->actingAs($operator)->get('/operator/events')->assertOk();
         $this->actingAs($operator)->get('/admin')->assertForbidden();
+        $this->actingAs($operator)->get(route('admin.events.create'))->assertForbidden();
     }
 
     public function test_live_manager_logs_in_to_existing_workspace_and_uses_operator_sections(): void
