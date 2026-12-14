@@ -1,9 +1,5 @@
-<section data-admin-event-assignment data-assignment-saved="{{ session('assignment_saved') ? 'true' : 'false' }}" class="mt-8 text-white" aria-labelledby="all-events-heading">
-    <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
-        <div>
-            <h2 id="all-events-heading" class="text-xl font-bold">Svi eventi <span class="text-[#d5ff62]">({{ $events->total() }})</span></h2>
-            <p class="mt-1 text-xs text-[#bcb4ca]">Dvaput kliknite na karticu ili zadržite pritisak da je izaberete za dodelu operatoru.</p>
-        </div>
+<section data-admin-event-assignment data-assignment-saved="{{ session('assignment_saved') ? 'true' : 'false' }}" class="mt-8 text-white" aria-label="Eventi za dodelu">
+    <div class="mb-5 flex justify-end">
         <form method="GET" action="{{ route('admin.events.create') }}" class="flex w-full gap-2 sm:w-auto">
             <input type="hidden" name="mode" value="{{ $mode }}">
             <label for="admin-event-search" class="sr-only">Pronađi event</label>
