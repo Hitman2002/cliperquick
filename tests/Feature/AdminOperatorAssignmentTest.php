@@ -24,6 +24,9 @@ class AdminOperatorAssignmentTest extends TestCase
             ->assertOk()
             ->assertSee('Ručno kreiranje')
             ->assertSee('Uvoz iz Sportradara')
+            ->assertSee('id="admin-create-event-modal"', false)
+            ->assertSee('id="admin-import-event-modal"', false)
+            ->assertSee('data-event-form', false)
             ->assertSee('Srbija - Španija')
             ->assertSee($operator->name)
             ->assertSee('data-event-id="'.$event->id.'"', false);
@@ -31,7 +34,7 @@ class AdminOperatorAssignmentTest extends TestCase
         $this->get(route('admin.events.create', ['mode' => 'import']))
             ->assertOk()
             ->assertSee('Povezivanje ćemo završiti kada bude dostupan endpoint')
-            ->assertDontSee('data-event-form', false);
+            ->assertDontSee('data-auto-open', false);
     }
 
     public function test_admin_assignment_moves_events_to_one_operator_and_limits_cliper_combo(): void

@@ -13,20 +13,31 @@
             </div>
         </div>
 
-        <nav class="mb-4 flex flex-wrap gap-2" aria-label="Način kreiranja eventa">
-            <a href="{{ route('admin.events.create', ['mode' => 'manual']) }}" @if ($mode === 'manual') aria-current="page" @endif class="rounded-lg border px-4 py-2 text-sm font-semibold {{ $mode === 'manual' ? 'border-[#d5ff62] bg-[#d5ff62]/15 text-[#d5ff62]' : 'border-[#5b486e] text-[#cfc3dc] hover:text-white' }}">Ručno kreiranje</a>
-            <a href="{{ route('admin.events.create', ['mode' => 'import']) }}" @if ($mode === 'import') aria-current="page" @endif class="rounded-lg border px-4 py-2 text-sm font-semibold {{ $mode === 'import' ? 'border-[#d5ff62] bg-[#d5ff62]/15 text-[#d5ff62]' : 'border-[#5b486e] text-[#cfc3dc] hover:text-white' }}">Uvoz iz Sportradara</a>
-        </nav>
+        <div class="mb-4 flex flex-wrap gap-2" aria-label="Način kreiranja eventa">
+            <button type="button" data-open-modal="admin-create-event-modal" class="rounded-lg border border-[#5b486e] px-4 py-2 text-sm font-semibold text-[#cfc3dc] hover:border-[#d5ff62] hover:text-white">Ručno kreiranje</button>
+            <button type="button" data-open-modal="admin-import-event-modal" class="rounded-lg border border-[#5b486e] px-4 py-2 text-sm font-semibold text-[#cfc3dc] hover:border-[#d5ff62] hover:text-white">Uvoz iz Sportradara</button>
+        </div>
 
-        @if ($mode === 'manual')
-            @include('admin-event-create-form')
-        @else
-            <section class="rounded-2xl border border-[#6b319c] bg-[#160e26]/95 p-6 text-white shadow-xl" aria-labelledby="sportradar-import-heading">
+        <dialog id="admin-create-event-modal" @if (old('event_form') === 'create' && $errors->any()) data-auto-open @endif class="event-modal m-auto max-h-[92vh] w-[min(96vw,960px)] max-w-none overflow-y-auto rounded-2xl border border-[#6b319c] bg-[#100c1a] p-0 text-white shadow-[0_28px_90px_rgba(0,0,0,0.75)] backdrop:bg-[#05030b]/80" aria-labelledby="admin-create-event-heading">
+            <div class="flex items-center justify-between gap-4 border-b border-white/10 px-5 py-4 sm:px-6">
+                <h2 id="admin-create-event-heading" class="text-lg font-bold">Ručno kreiranje eventa</h2>
+                <button type="button" data-close-modal aria-label="Zatvori" class="flex size-8 items-center justify-center rounded-lg border border-white/15 text-xl hover:bg-white/10">×</button>
+            </div>
+            <div class="p-4 sm:p-6">
+                @include('admin-event-create-form')
+            </div>
+        </dialog>
+
+        <dialog id="admin-import-event-modal" class="event-modal m-auto max-h-[92vh] w-[min(94vw,640px)] max-w-none overflow-y-auto rounded-2xl border border-[#6b319c] bg-[#100c1a] p-0 text-white shadow-[0_28px_90px_rgba(0,0,0,0.75)] backdrop:bg-[#05030b]/80" aria-labelledby="sportradar-import-heading">
+            <div class="flex items-center justify-between gap-4 border-b border-white/10 px-5 py-4 sm:px-6">
                 <h2 id="sportradar-import-heading" class="text-lg font-bold">Uvoz mečeva iz Sportradara</h2>
+                <button type="button" data-close-modal aria-label="Zatvori" class="flex size-8 items-center justify-center rounded-lg border border-white/15 text-xl hover:bg-white/10">×</button>
+            </div>
+            <div class="p-5 sm:p-6">
                 <p class="mt-2 max-w-2xl text-sm leading-6 text-[#cfc3dc]">Ovde će se prikazivati mečevi za izbor i kreiranje eventa. Povezivanje ćemo završiti kada bude dostupan endpoint za raspored mečeva.</p>
                 <button type="button" disabled class="mt-5 rounded-lg border border-[#5b486e] px-4 py-2 text-sm font-semibold text-[#9f92ae]">Učitaj mečeve</button>
-            </section>
-        @endif
+            </div>
+        </dialog>
         </div>
 
         @include('admin-events-assignment-list')

@@ -168,7 +168,7 @@
     </div>
 
     <div class="flex items-center justify-between gap-3 rounded-2xl border border-[#49345f] bg-[#120c1f]/95 px-4 py-3 sm:px-5">
-        <a href="{{ route('operator.workspace', ['section' => 'events']) }}" class="inline-flex items-center gap-2 rounded-lg border border-[#5b486e] px-4 py-2 text-xs font-semibold text-white transition hover:border-[#b46af5] hover:bg-white/5"><span aria-hidden="true">×</span> Otkaži</a>
+        <button type="button" data-close-modal class="inline-flex items-center gap-2 rounded-lg border border-[#5b486e] px-4 py-2 text-xs font-semibold text-white transition hover:border-[#b46af5] hover:bg-white/5"><span aria-hidden="true">×</span> Otkaži</button>
         <button type="submit" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#d5ff62] px-5 py-2 text-xs font-bold text-[#171321] shadow-[0_0_18px_rgba(213,255,98,0.16)] transition hover:bg-[#e2ff91] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d5ff62]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-4" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg> Sačuvaj event</button>
     </div>
 </form>
