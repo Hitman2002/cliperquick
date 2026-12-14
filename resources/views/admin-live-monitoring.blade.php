@@ -23,7 +23,7 @@
                 </label>
                 <div class="grid max-h-[65vh] gap-3 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                     @forelse ($events as $event)
-                        <button data-event-option data-event-id="{{ $event->id }}" data-event-name="{{ $event->home_team }} — {{ $event->away_team }}" data-search="{{ mb_strtolower($event->id.' '.$event->competition.' '.$event->home_team.' '.$event->away_team) }}" type="button" aria-pressed="false" class="group relative flex min-w-0 touch-pan-y select-none flex-col overflow-hidden rounded-2xl border border-[#5a466e] bg-[#120d1c]/95 text-left shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition hover:-translate-y-0.5 hover:border-[#c8ff45]/70 hover:shadow-[0_0_22px_rgba(213,255,98,0.12)] focus-visible:outline-2 focus-visible:outline-[#c8ff45]">
+                        <button data-event-option data-event-id="{{ $event->id }}" data-event-name="{{ $event->home_team }} - {{ $event->away_team }}" data-search="{{ mb_strtolower($event->id.' '.$event->competition.' '.$event->home_team.' '.$event->away_team) }}" type="button" aria-pressed="false" class="group relative flex min-w-0 touch-pan-y select-none flex-col overflow-hidden rounded-2xl border border-[#5a466e] bg-[#120d1c]/95 text-left shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition hover:-translate-y-0.5 hover:border-[#c8ff45]/70 hover:shadow-[0_0_22px_rgba(213,255,98,0.12)] focus-visible:outline-2 focus-visible:outline-[#c8ff45]">
                             <x-event-poster :event="$event" size="sm" theme="neon" :cached-images="true" />
                             <span aria-hidden="true" class="pointer-events-none absolute left-1 top-1 z-20 hidden size-6 items-center justify-center rounded-full border-2 border-[#171120] bg-[#c8ff45] text-[#171120] shadow-md group-aria-pressed:flex">
                                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" class="size-3.5"><path d="m4 10 4 4 8-8"/></svg>
@@ -68,7 +68,7 @@
                     <div><h2 class="text-xl font-bold text-white">Dodeli četiri eventa</h2><p class="mt-1 text-sm text-[#bcb4ca]">Postojeća dodela izabranog naloga biće zamenjena. Zauzeti streamovi se premeštaju sa prethodnog naloga.</p></div>
                     <button data-close-dialog type="button" aria-label="Zatvori" class="rounded-lg px-2 text-2xl text-[#bcb4ca] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#c8ff45]">×</button>
                 </div>
-                <ol data-selected-events class="mt-4 grid gap-1 pl-5 text-xs text-[#e6deef] sm:grid-cols-2"></ol>
+                <ol data-selected-events class="mt-4 grid gap-2 text-[#e6deef]"></ol>
             </div>
             <form method="POST" action="{{ route('admin.live-monitoring.store') }}" class="p-6">
                 @csrf

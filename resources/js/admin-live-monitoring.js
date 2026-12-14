@@ -23,11 +23,18 @@ if (adminMonitoring) {
         selectedEvents.replaceChildren();
         eventInputs.replaceChildren();
 
-        selectedIds.forEach((id) => {
+        selectedIds.forEach((id, index) => {
             const button = eventButtons.find((item) => item.dataset.eventId === id);
             const listItem = document.createElement('li');
-            listItem.className = 'list-decimal';
-            listItem.textContent = button.dataset.eventName;
+            listItem.className = 'flex items-center gap-3 rounded-lg border border-[#514762] bg-[#21172d] px-3 py-2';
+            const number = document.createElement('span');
+            number.className = 'flex size-6 shrink-0 items-center justify-center rounded-md bg-[#c8ff45]/15 text-xs font-bold text-[#c8ff45]';
+            number.setAttribute('aria-hidden', 'true');
+            number.textContent = String(index + 1);
+            const match = document.createElement('span');
+            match.className = 'min-w-0 text-sm font-medium';
+            match.textContent = button.dataset.eventName;
+            listItem.append(number, match);
             selectedEvents.append(listItem);
 
             const input = document.createElement('input');
