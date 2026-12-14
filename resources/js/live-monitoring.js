@@ -1,4 +1,4 @@
-import { attachHlsVideo } from './hls-video.js';
+import { attachHlsVideo, mediaPlayingDate } from './hls-video.js';
 
 const formatTime = (seconds) => {
     if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
@@ -14,6 +14,8 @@ const formatTime = (seconds) => {
 };
 
 const monitorCards = [...document.querySelectorAll('[data-live-monitor-card]')];
+const monitoring = document.querySelector('[data-live-monitoring]');
+let incomingClips = [];
 let selectedCard = null;
 
 const selectCard = (card) => {
@@ -71,8 +73,11 @@ monitorCards.forEach((card) => {
     const fullscreenButton = card.querySelector('[data-monitor-fullscreen]');
     const seek = card.querySelector('[data-monitor-seek]');
     const handle = card.querySelector('[data-monitor-handle]');
+    const markers = card.querySelector('[data-monitor-markers]');
     const ticks = [...card.querySelectorAll('[data-monitor-tick]')];
     let shouldAutoplay = true;
+    let hls = null;
+    let timeAnchor = null;
 
     const showStatus = (message = '') => {
         status.textContent = message;
@@ -90,6 +95,47 @@ monitorCards.forEach((card) => {
         }
 
         return null;
+    };
+
+    const updateMarkers = (range) => {
+        markers.replaceChildren();
+        if (!range || !card.dataset.streamId || range.end <= range.start) return;
+
+        const playingDate = mediaPlayingDate(video, hls);
+        if (playingDate) timeAnchor = { media: video.currentTime, epoch: playingDate.getTime(), precise: true };
+        if (!timeAnchor?.precise && (sourceUrl?.includes('/live-preview/') || Number.isFinite(hls?.liveSyncPosition))) {
+            timeAnchor = { media: range.end, epoch: Date.now(), precise: false };
+        }
+
+        const labels = [];
+        incomingClips.filter((clip) => String(clip.streamId) === card.dataset.streamId).forEach((clip) => {
+            let start;
+            let end;
+
+            if (timeAnchor && Number.isFinite(clip.startEpoch)) {
+                start = timeAnchor.media + (clip.startEpoch - timeAnchor.epoch) / 1000;
+                end = timeAnchor.media + (clip.endEpoch - timeAnchor.epoch) / 1000;
+            } else if (clip.sourceUrl === sourceUrl && Number.isFinite(clip.startSeconds)) {
+                start = clip.startSeconds;
+                end = Number.isFinite(clip.endSeconds) ? clip.endSeconds : start + 1;
+            } else {
+                return;
+            }
+
+            if (!Number.isFinite(start) || !Number.isFinite(end) || end < range.start || start > range.end) return;
+
+            const left = Math.max(0, ((start - range.start) / (range.end - range.start)) * 100);
+            const right = Math.min(100, ((end - range.start) / (range.end - range.start)) * 100);
+            const marker = document.createElement('span');
+            marker.className = 'absolute top-0 h-full min-w-[3px] rounded-sm border border-amber-200 bg-amber-400/85 shadow-[0_0_8px_#fbbf24]';
+            marker.style.left = `${left}%`;
+            marker.style.width = `${Math.max(0, right - left)}%`;
+            marker.title = clip.title;
+            markers.append(marker);
+            labels.push(clip.title);
+        });
+
+        markers.setAttribute('aria-label', labels.length ? `Pristigli klipovi: ${labels.join(', ')}` : 'Nema klipova u prikazanom delu streama');
     };
 
     const updateTimeline = () => {
@@ -119,6 +165,7 @@ monitorCards.forEach((card) => {
             seek.setAttribute('aria-valuetext', '00:00 od 00:00');
             handle.style.left = '1%';
             ticks.forEach((tick) => { tick.textContent = '00:00'; });
+            updateMarkers(null);
             return;
         }
 
@@ -129,6 +176,7 @@ monitorCards.forEach((card) => {
         ticks.forEach((tick, index) => {
             tick.textContent = formatTime(range.start + ((range.end - range.start) * index) / (ticks.length - 1));
         });
+        updateMarkers(range);
     };
 
     const loadSource = async () => {
@@ -138,7 +186,7 @@ monitorCards.forEach((card) => {
         video.dataset.hlsUrl = sourceUrl;
         video.hidden = false;
         video.muted = true;
-        await attachHlsVideo(video, showStatus);
+        hls = await attachHlsVideo(video, showStatus);
         video.play().catch(() => {});
     };
 
@@ -205,4 +253,29 @@ monitorCards.forEach((card) => {
 
     updateTimeline();
     loadSource();
+    card.refreshClipMarkers = updateTimeline;
 });
+
+if (monitoring && monitorCards.length) {
+    let refreshing = false;
+    const refreshClips = async () => {
+        if (refreshing || document.hidden) return;
+        refreshing = true;
+        try {
+            const response = await fetch(monitoring.dataset.clipsUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+            if (!response.ok) return;
+            const data = await response.json();
+            incomingClips = Array.isArray(data.clips) ? data.clips : [];
+            monitorCards.forEach((card) => card.refreshClipMarkers());
+        } catch {
+            // Keep the last markers when the connection is interrupted.
+        } finally {
+            refreshing = false;
+        }
+    };
+
+    refreshClips();
+    window.setInterval(refreshClips, 5000);
+    window.addEventListener('online', refreshClips);
+    document.addEventListener('visibilitychange', refreshClips);
+}

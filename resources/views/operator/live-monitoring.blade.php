@@ -1,9 +1,9 @@
-<div class="mx-auto max-w-[1600px] pb-8 text-white lg:h-[calc(100dvh-3rem)] lg:pb-0" data-live-monitoring>
+<div class="mx-auto max-w-[1600px] pb-8 text-white lg:h-[calc(100dvh-3rem)] lg:pb-0" data-live-monitoring data-clips-url="{{ route('operator.live-monitoring.clips') }}">
     <div class="grid gap-4 lg:h-full lg:min-h-0 lg:grid-cols-2 lg:grid-rows-2">
         @for ($slot = 1; $slot <= 4; $slot++)
             @php($assignedStream = $monitorStreams->get($slot - 1))
             @php($monitorUrl = $assignedStream ? ($assignedStream->protocol === 'srt' ? $assignedStream->localHlsPreviewUrl($assignedStream->srtPath()) : $assignedStream->url) : null)
-            <section data-live-monitor-card data-monitor-slot="{{ $slot }}" @if ($monitorUrl) data-monitor-url="{{ $monitorUrl }}" @endif class="min-w-0 overflow-hidden rounded-2xl border border-[#4d3d63] bg-[#120d1c]/95 shadow-[0_12px_35px_rgba(0,0,0,0.4)] lg:flex lg:min-h-0 lg:flex-col" aria-label="Stream {{ $slot }}">
+            <section data-live-monitor-card data-monitor-slot="{{ $slot }}" @if ($assignedStream) data-stream-id="{{ $assignedStream->id }}" @endif @if ($monitorUrl) data-monitor-url="{{ $monitorUrl }}" @endif class="min-w-0 overflow-hidden rounded-2xl border border-[#4d3d63] bg-[#120d1c]/95 shadow-[0_12px_35px_rgba(0,0,0,0.4)] lg:flex lg:min-h-0 lg:flex-col" aria-label="Stream {{ $slot }}">
                 <div data-monitor-frame class="relative m-3 aspect-video overflow-hidden rounded-xl border border-[#4b405b] bg-black lg:m-2 lg:min-h-0 lg:flex-1 lg:aspect-auto">
                     <video data-monitor-video hidden muted loop playsinline preload="none" class="absolute inset-0 h-full w-full object-contain" aria-label="Video streama {{ $slot }}"></video>
                     <div data-monitor-placeholder class="absolute inset-0 flex flex-col items-center justify-center gap-2 px-5 text-center">
@@ -37,6 +37,7 @@
                             @endforeach
                         </div>
                         <div class="relative z-10 mt-1 h-5 rounded border border-[#a354d9] bg-gradient-to-r from-[#53217e] to-[#a847d8] shadow-[0_0_12px_#8f3bc266]" aria-hidden="true"></div>
+                        <div data-monitor-markers class="pointer-events-none absolute inset-x-2 top-4 z-20 h-5" aria-label="Pristigli klipovi" role="img"></div>
                         <span data-monitor-handle class="pointer-events-none absolute top-1 bottom-1 left-[1%] z-20 w-px -translate-x-1/2 bg-[#c8ff45] shadow-[0_0_8px_#c8ff45]" aria-hidden="true">
                             <span class="absolute -top-0.5 -left-[3px] size-2 rotate-45 bg-[#c8ff45]"></span>
                         </span>

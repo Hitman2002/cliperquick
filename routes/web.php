@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MimirTestModeController;
 use App\Http\Controllers\OperatorClipController;
 use App\Http\Controllers\OperatorEventController;
+use App\Http\Controllers\OperatorLiveMonitoringClipsController;
 use App\Http\Controllers\ScoreboardSyncController;
 use App\Http\Controllers\OperatorStorageController;
 use App\Http\Controllers\OperatorStreamController;
@@ -119,6 +120,9 @@ Route::middleware('auth')->group(function () {
         Route::patch('/operator/clips/{clip}/decline', [OperatorClipController::class, 'decline'])
             ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.clips.decline');
+        Route::get('/operator/live-monitoring/clips', OperatorLiveMonitoringClipsController::class)
+            ->middleware('role:live_manager')
+            ->name('operator.live-monitoring.clips');
         Route::get('/operator/{section?}', OperatorWorkspaceController::class)
             ->middleware('role:operator,live_manager,stream_operator')
             ->where('section', 'events|clipers-combo|storage-box|streams|profile|settings|live-monitoring')
