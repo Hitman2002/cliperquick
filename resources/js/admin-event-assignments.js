@@ -30,6 +30,7 @@ if (assignmentRoot) {
         count.textContent = String(selectedIds.size);
         toolbar.classList.toggle('hidden', selectedIds.size === 0);
         toolbar.classList.toggle('flex', selectedIds.size > 0);
+        assignmentRoot.classList.toggle('pb-20', selectedIds.size > 0);
         sessionStorage.setItem(storageKey, JSON.stringify([...selectedIds]));
     };
 

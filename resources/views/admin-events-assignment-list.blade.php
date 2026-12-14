@@ -26,12 +26,11 @@
         <div class="mt-5">{{ $events->links() }}</div>
     @endif
 
-    <div data-assignment-toolbar class="sticky bottom-4 z-20 mt-5 hidden items-center justify-between gap-3 rounded-xl border border-[#d5ff62]/40 bg-[#1c142b] px-4 py-3 shadow-2xl">
-        <p class="text-sm font-semibold">Izabrano: <span data-assignment-count class="text-[#d5ff62]">0</span></p>
-        <div class="flex gap-2">
-            <button type="button" data-assignment-clear class="rounded-lg border border-white/20 px-3 py-2 text-xs font-semibold hover:bg-white/10">Poništi</button>
-            <button type="button" data-assignment-open class="rounded-lg bg-[#d5ff62] px-4 py-2 text-xs font-bold text-[#171321] hover:bg-[#e2ff91]">Dodeli</button>
-        </div>
+    <div data-assignment-toolbar role="toolbar" aria-label="Dodela izabranih eventa" class="fixed bottom-5 left-1/2 z-40 hidden w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-2xl border border-white/70 bg-white/95 p-2 text-[#181021] shadow-[0_16px_45px_rgba(0,0,0,0.4)] backdrop-blur-md">
+        <button type="button" data-assignment-open class="flex min-h-10 items-center gap-2 rounded-xl bg-[#170b22] px-4 py-2 text-xs font-bold text-[#d5ff62] transition hover:bg-[#342044] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#170b22]">
+            Dodeli <span data-assignment-count class="flex size-5 items-center justify-center rounded-full bg-[#d5ff62] text-[11px] font-black text-[#170b22]">0</span>
+        </button>
+        <button type="button" data-assignment-clear class="min-h-10 rounded-xl border border-[#d8d1df] bg-white px-4 py-2 text-xs font-semibold text-[#352842] transition hover:bg-[#f1edf5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#170b22]">Poništi izbor</button>
     </div>
 
     <dialog data-assignment-dialog class="m-auto w-[min(92vw,460px)] rounded-2xl border border-[#6b319c] bg-[#160e26] p-0 text-white shadow-[0_28px_90px_rgba(0,0,0,0.75)] backdrop:bg-[#05030b]/80" aria-labelledby="assignment-dialog-heading">
