@@ -192,12 +192,32 @@ class OperatorEventCreationTest extends TestCase
         $this->assertDatabaseCount('events', 0);
     }
 
-    public function test_admin_cannot_create_an_operator_event(): void
+    public function test_admin_can_create_an_event_with_a_direct_hls_url_and_fine_cut_settings(): void
     {
+        config(['services.sportsdata.key' => 'test-key', 'services.sportsdata.account' => 'test-account']);
+        Http::fake([
+            '*/competitions/2' => Http::response(['data' => ['id' => 2, 'name' => 'Premier League']]),
+            '*/clubs/101' => Http::response(['data' => ['id' => 101, 'name' => 'Ipswich Town']]),
+            '*/clubs/102' => Http::response(['data' => ['id' => 102, 'name' => 'Liverpool']]),
+        ]);
         $admin = User::factory()->create(['role' => 'admin']);
 
-        $this->actingAs($admin)->post(route('operator.events.store'), [])->assertForbidden();
+        $this->actingAs($admin)->post(route('operator.events.store'), [
+            'event_date' => '2026-11-01',
+            'event_time' => '20:30',
+            'competition_api_id' => 2,
+            'home_club_api_id' => 101,
+            'away_club_api_id' => 102,
+            'stream_url' => 'https://video.example.test/live.m3u8',
+            'fine_cut_before_seconds' => 25,
+            'fine_cut_after_seconds' => 35,
+        ])->assertRedirect()->assertSessionHas('status', 'Event je kreiran.');
 
-        $this->assertDatabaseCount('events', 0);
+        $event = Event::query()->sole();
+        $this->assertSame('https://video.example.test/live.m3u8', $event->stream_url);
+        $this->assertNull($event->stream_id);
+        $this->assertSame(25, $event->fine_cut_before_seconds);
+        $this->assertSame(35, $event->fine_cut_after_seconds);
+        $this->get(route('operator.workspace', ['section' => 'events']))->assertOk()->assertSee('Streamcut Callback URL');
     }
 }

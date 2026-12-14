@@ -7,11 +7,11 @@ use App\Http\Controllers\MimirTestModeController;
 use App\Http\Controllers\OperatorClipController;
 use App\Http\Controllers\OperatorEventController;
 use App\Http\Controllers\OperatorLiveMonitoringClipsController;
-use App\Http\Controllers\ScoreboardSyncController;
 use App\Http\Controllers\OperatorStorageController;
 use App\Http\Controllers\OperatorStreamController;
 use App\Http\Controllers\OperatorWorkspaceController;
 use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\ScoreboardSyncController;
 use App\Http\Controllers\SportsDataSearchController;
 use App\Http\Controllers\StreamcutKickoffController;
 use Illuminate\Support\Facades\Route;
@@ -38,16 +38,16 @@ Route::middleware('auth')->group(function () {
         : view('dashboard'))->name('dashboard');
     Route::middleware('operator.event-access')->group(function () {
         Route::post('/operator/events', [OperatorEventController::class, 'store'])
-            ->middleware('role:operator,live_manager,stream_operator')
+            ->middleware('role:admin,operator,live_manager,stream_operator')
             ->name('operator.events.store');
         Route::patch('/operator/events/{event}', [OperatorEventController::class, 'update'])
-            ->middleware('role:operator,live_manager,stream_operator')
+            ->middleware('role:admin,operator,live_manager,stream_operator')
             ->name('operator.events.update');
         Route::get('/operator/sports-search', SportsDataSearchController::class)
-            ->middleware(['role:operator,live_manager,stream_operator', 'throttle:30,1'])
+            ->middleware(['role:admin,operator,live_manager,stream_operator', 'throttle:30,1'])
             ->name('operator.sports.search');
         Route::get('/operator/events/{event}', [OperatorEventController::class, 'show'])
-            ->middleware('role:operator,live_manager,stream_operator')
+            ->middleware('role:admin,operator,live_manager,stream_operator')
             ->name('operator.events.show');
         Route::get('/operator/events/{event}/live-score', [OperatorEventController::class, 'liveScore'])
             ->middleware(['role:operator,live_manager,stream_operator', 'throttle:30,1'])

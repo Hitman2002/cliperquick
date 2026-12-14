@@ -96,7 +96,6 @@ class OperatorWorkspaceController extends Controller
         }
 
         if (auth()->user()?->role === 'admin') {
-            $sections['admin-events'] = ['title' => 'Admin eventi', 'description' => 'Video izvori i podešavanja eventa.', 'route' => 'admin'];
             $sections['admin-live-monitoring'] = ['title' => 'Dodela streamova', 'description' => 'Dodela četiri eventa Live Manager nalogu.', 'route' => 'admin.live-monitoring.index'];
         }
 
@@ -122,6 +121,10 @@ class OperatorWorkspaceController extends Controller
         $events = Event::query()
             ->visibleTo($request->user())
             ->with('stream')
+            ->when($request->user()->role === 'admin', fn ($query) => $query->withCount([
+                'streamcutHighlights as streamcut_ready_count' => fn ($countQuery) => $countQuery->where('state', 'final'),
+                'streamcutHighlights as streamcut_missing_count' => fn ($countQuery) => $countQuery->where('state', 'needs_media'),
+            ]))
             ->forTeam($filters['team'])
             ->kickingOffBetween($filters['from'], $filters['to'])
             ->when($filters['sort'] === 'oldest', fn ($query) => $query->orderBy('kickoff_at'))
@@ -146,7 +149,7 @@ class OperatorWorkspaceController extends Controller
             'teams' => $teams,
             'filters' => $filters,
             'eventStreams' => Stream::query()
-                ->where('user_id', $request->user()->id)
+                ->when($request->user()->role !== 'admin', fn ($query) => $query->where('user_id', $request->user()->id))
                 ->orderBy('name')
                 ->get(['id', 'name', 'protocol', 'url']),
             'receivedMp4s' => $request->user()->allowed_event_id === null

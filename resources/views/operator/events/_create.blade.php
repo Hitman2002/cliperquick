@@ -114,6 +114,12 @@
                 <p class="mt-1.5 text-xs text-[#aaa2bb]">Izbor Mimir prenosa povezuje njegovu rastuću HLS listu sa eventom.</p>
                 @if ($formHasErrors) @error('mimir_id') <p class="mt-1 text-xs text-rose-300">{{ $message }}</p> @enderror @endif
             @endif
+            @if (auth()->user()->role === 'admin')
+                <label for="event-direct-hls-{{ $suffix }}" class="mt-4 mb-1.5 block text-xs font-semibold text-[#d9d0e5]">Direktan HLS URL (opciono)</label>
+                <input id="event-direct-hls-{{ $suffix }}" name="stream_url" type="url" maxlength="2048" value="{{ $value('stream_url', $editingEvent?->stream_url ?? '') }}" placeholder="https://.../index.m3u8" class="w-full rounded-lg border border-[#544363] bg-[#251c34] px-3 py-2.5 text-sm text-white placeholder:text-[#9d92ad] focus:border-[#c8ff45] focus:outline-none focus:ring-2 focus:ring-[#c8ff45]/20">
+                <p class="mt-1.5 text-xs text-[#aaa2bb]">Unesite URL kada prenos nije na listi HLS streamova. Može da se koristi uz SRT izvor za Streamcut.</p>
+                @if ($formHasErrors) @error('stream_url') <p class="mt-1 text-xs text-rose-300">{{ $message }}</p> @enderror @endif
+            @endif
         </div>
 
         <div class="event-modal-panel rounded-xl border border-white/10 p-3">
@@ -148,6 +154,28 @@
             </div>
         </div>
         <p class="text-xs text-slate-500">SRT izvor može da se prati i ručno seče bez Sportradar ID-ja. ID unesite kada ga dobijete.</p>
+        @if (auth()->user()->role === 'admin')
+            <div class="event-modal-panel rounded-xl border border-white/10 p-3">
+                <p class="mb-3 text-sm font-bold text-white">Materijal za fini rez</p>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <label class="text-xs font-semibold text-[#d9d0e5]">Pre klipa (s)
+                        <input name="fine_cut_before_seconds" type="number" min="0" max="120" value="{{ $value('fine_cut_before_seconds', $editingEvent?->fineCutBeforeSeconds() ?? config('streamcut.context_before_seconds', 20)) }}" class="mt-1.5 block w-full rounded-lg border border-[#544363] bg-[#251c34] px-3 py-2.5 text-sm text-white focus:border-[#c8ff45] focus:outline-none focus:ring-2 focus:ring-[#c8ff45]/20">
+                        @if ($formHasErrors) @error('fine_cut_before_seconds') <span class="mt-1 block text-xs text-rose-300">{{ $message }}</span> @enderror @endif
+                    </label>
+                    <label class="text-xs font-semibold text-[#d9d0e5]">Posle klipa (s)
+                        <input name="fine_cut_after_seconds" type="number" min="0" max="120" value="{{ $value('fine_cut_after_seconds', $editingEvent?->fineCutAfterSeconds() ?? config('streamcut.context_after_seconds', 20)) }}" class="mt-1.5 block w-full rounded-lg border border-[#544363] bg-[#251c34] px-3 py-2.5 text-sm text-white focus:border-[#c8ff45] focus:outline-none focus:ring-2 focus:ring-[#c8ff45]/20">
+                        @if ($formHasErrors) @error('fine_cut_after_seconds') <span class="mt-1 block text-xs text-rose-300">{{ $message }}</span> @enderror @endif
+                    </label>
+                </div>
+                @if ($editing)
+                    <div class="mt-4 border-t border-white/10 pt-3 text-xs text-[#aaa2bb]">
+                        <p class="font-semibold text-[#d9d0e5]">Streamcut Callback URL</p>
+                        <code class="mt-1 block break-all rounded-lg bg-[#21182f] px-3 py-2 text-[#e6deef]">{{ route('api.events.streamcut', $editingEvent) }}</code>
+                        <p class="mt-2">Spremno: {{ $editingEvent->streamcut_ready_count ?? 0 }} · Čeka video: {{ $editingEvent->streamcut_missing_count ?? 0 }}</p>
+                    </div>
+                @endif
+            </div>
+        @endif
         @if ($editing && $editingEvent->streamcut_started_at)
             <p class="text-xs font-semibold text-emerald-700">Streamcut pokrenut · posao {{ $editingEvent->streamcut_start_job_id }}</p>
         @elseif ($editing && $editingEvent->streamcut_start_error)

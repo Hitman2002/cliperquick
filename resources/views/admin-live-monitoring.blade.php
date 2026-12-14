@@ -3,7 +3,7 @@
 @section('content')
     <div data-admin-live-monitoring class="w-full pb-8 text-white">
         <div class="mb-4 flex justify-end">
-            <a href="{{ route('admin') }}" class="rounded-xl border border-[#c8ff45]/35 bg-[#c8ff45]/10 px-4 py-2 text-sm font-semibold text-[#d5ff62] transition hover:bg-[#c8ff45]/20 focus-visible:outline-2 focus-visible:outline-[#c8ff45]">← Podešavanja eventa</a>
+            <a href="{{ route('operator.workspace', ['section' => 'events']) }}" class="rounded-xl border border-[#c8ff45]/35 bg-[#c8ff45]/10 px-4 py-2 text-sm font-semibold text-[#d5ff62] transition hover:bg-[#c8ff45]/20 focus-visible:outline-2 focus-visible:outline-[#c8ff45]">← Events</a>
         </div>
 
         @if (session('status'))<div role="status" class="mb-5 rounded-xl border border-[#c8ff45]/35 bg-[#c8ff45]/10 px-4 py-3 text-sm font-medium text-[#d5ff62]">{{ session('status') }}</div>@endif

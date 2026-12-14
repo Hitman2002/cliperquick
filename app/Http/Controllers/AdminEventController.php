@@ -5,23 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Event;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 
 class AdminEventController extends Controller
 {
-    public function index(): View
+    public function index(): RedirectResponse
     {
-        $sections = OperatorWorkspaceController::sections();
-
-        return view('admin', [
-            'section' => 'admin-events',
-            'sections' => $sections,
-            'current' => $sections['admin-events'],
-            'events' => Event::query()
-                ->withCount(['streamcutHighlights as streamcut_ready_count' => fn ($query) => $query->where('state', 'final'),
-                    'streamcutHighlights as streamcut_missing_count' => fn ($query) => $query->where('state', 'needs_media')])
-                ->latest('kickoff_at')->paginate(20),
-        ]);
+        return redirect()->route('operator.workspace', ['section' => 'events']);
     }
 
     public function updateStream(Request $request, Event $event): RedirectResponse

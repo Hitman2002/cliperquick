@@ -29,11 +29,11 @@ class AuthenticationTest extends TestCase
         $this->assertAuthenticatedAs($admin);
         $this->get('/dashboard')->assertRedirect('/operator/events');
         $this->get('/operator/events')->assertOk()
-            ->assertSee('title="Admin eventi"', false)
+            ->assertDontSee('title="Admin eventi"', false)
+            ->assertSee('Kreiraj event')
+            ->assertSee('Direktan HLS URL')
             ->assertSee('title="Dodela streamova"', false);
-        $this->get('/admin')->assertOk()
-            ->assertSee('id="operator-navigation"', false)
-            ->assertSee('aria-current="page"', false);
+        $this->get('/admin')->assertRedirect('/operator/events');
         $this->get('/admin/live-monitoring')->assertOk()
             ->assertSee('id="operator-navigation"', false)
             ->assertSee('aria-current="page"', false);
@@ -151,11 +151,11 @@ class AuthenticationTest extends TestCase
         $this->actingAs($operator)->get('/operator/unknown')->assertNotFound();
     }
 
-    public function test_admin_can_open_shared_workspace_while_operator_actions_keep_their_permissions(): void
+    public function test_admin_can_open_shared_workspace_and_submit_event_form(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($admin)->get('/operator/events')->assertOk();
-        $this->actingAs($admin)->post(route('operator.events.store'), [])->assertForbidden();
+        $this->actingAs($admin)->post(route('operator.events.store'), [])->assertSessionHasErrors('event_date');
     }
 }

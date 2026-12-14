@@ -158,4 +158,78 @@ class OperatorEventUpdateTest extends TestCase
             ->assertSee('value="2026-11-01"', false)
             ->assertSee('value="09:20"', false);
     }
+
+    public function test_admin_can_edit_the_direct_hls_url_and_fine_cut_settings_from_events(): void
+    {
+        Http::fake();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $event = Event::factory()->create(['stream_url' => 'https://video.example.test/old.m3u8']);
+
+        $this->actingAs($admin)->get(route('operator.workspace', ['section' => 'events']))
+            ->assertOk()
+            ->assertSee('value="https://video.example.test/old.m3u8"', false)
+            ->assertSee('Materijal za fini rez')
+            ->assertSee('Streamcut Callback URL');
+
+        $this->patch(route('operator.events.update', $event), [
+            'event_date' => $event->kickoff_at->copy()->utc()->format('Y-m-d'),
+            'event_time' => $event->kickoff_at->copy()->utc()->format('H:i'),
+            'competition_name' => $event->competition,
+            'home_team_name' => $event->home_team,
+            'away_team_name' => $event->away_team,
+            'stream_url' => 'https://video.example.test/new.m3u8',
+            'fine_cut_before_seconds' => 15,
+            'fine_cut_after_seconds' => 45,
+        ])->assertRedirect(route('operator.events.show', $event));
+
+        $event->refresh();
+        $this->assertSame('https://video.example.test/new.m3u8', $event->stream_url);
+        $this->assertSame(15, $event->fine_cut_before_seconds);
+        $this->assertSame(45, $event->fine_cut_after_seconds);
+
+        $streamOwner = User::factory()->create(['role' => 'operator']);
+        $sharedStream = Stream::query()->create([
+            'user_id' => $streamOwner->id,
+            'name' => 'Zajednički HLS',
+            'protocol' => 'hls',
+            'url' => 'https://video.example.test/shared.m3u8',
+        ]);
+
+        $this->actingAs($admin)->patch(route('operator.events.update', $event), [
+            'event_date' => $event->kickoff_at->copy()->utc()->format('Y-m-d'),
+            'event_time' => $event->kickoff_at->copy()->utc()->format('H:i'),
+            'competition_name' => $event->competition,
+            'home_team_name' => $event->home_team,
+            'away_team_name' => $event->away_team,
+            'stream_id' => $sharedStream->id,
+            'stream_url' => $event->stream_url,
+        ])->assertRedirect(route('operator.events.show', $event));
+
+        $this->assertSame($sharedStream->id, $event->fresh()->stream_id);
+        $this->assertSame($sharedStream->url, $event->fresh()->stream_url);
+    }
+
+    public function test_operator_cannot_change_admin_event_settings(): void
+    {
+        Http::fake();
+        $operator = User::factory()->create(['role' => 'operator']);
+        $event = Event::factory()->create([
+            'stream_url' => 'https://video.example.test/old.m3u8',
+            'fine_cut_before_seconds' => 20,
+        ]);
+
+        $this->actingAs($operator)->patch(route('operator.events.update', $event), [
+            'event_date' => $event->kickoff_at->copy()->utc()->format('Y-m-d'),
+            'event_time' => $event->kickoff_at->copy()->utc()->format('H:i'),
+            'competition_name' => $event->competition,
+            'home_team_name' => $event->home_team,
+            'away_team_name' => $event->away_team,
+            'stream_url' => 'https://video.example.test/unapproved.m3u8',
+            'fine_cut_before_seconds' => 100,
+        ])->assertRedirect(route('operator.events.show', $event));
+
+        $event->refresh();
+        $this->assertSame('https://video.example.test/old.m3u8', $event->stream_url);
+        $this->assertSame(20, $event->fine_cut_before_seconds);
+    }
 }

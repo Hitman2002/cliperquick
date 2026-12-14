@@ -25,6 +25,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -33,8 +34,9 @@ class OperatorEventController extends Controller
 {
     public function store(Request $request, SportsDataClient $sportsData): RedirectResponse
     {
+        $isAdmin = $request->user()->role === 'admin';
         $isBasketball = $request->input('sport', Sport::Football->value) === Sport::Basketball->value;
-        $data = $request->validate([
+        $rules = [
             'sport' => ['sometimes', Rule::enum(Sport::class)],
             'competition_name' => ['required_if:sport,basketball', 'nullable', 'string', 'max:255'],
             'home_team_name' => ['required_if:sport,basketball', 'nullable', 'string', 'max:255'],
@@ -44,18 +46,24 @@ class OperatorEventController extends Controller
             'competition_api_id' => [Rule::excludeIf($isBasketball), 'required', 'integer', 'min:1'],
             'home_club_api_id' => [Rule::excludeIf($isBasketball), 'required', 'integer', 'min:1', 'different:away_club_api_id'],
             'away_club_api_id' => [Rule::excludeIf($isBasketball), 'required', 'integer', 'min:1'],
-            'stream_id' => ['required_without_all:streamcut_stream_id,first_half_mp4_url,second_half_mp4_url,mimir_id', 'nullable', 'integer', Rule::exists('streams', 'id')
-                ->where('user_id', $request->user()->id)
-                ->where('protocol', 'hls')],
+            'stream_id' => ['required_without_all:streamcut_stream_id,first_half_mp4_url,second_half_mp4_url,mimir_id'.($isAdmin ? ',stream_url' : ''), 'nullable', 'integer', $this->streamExistsRule($request, 'hls')],
             'mimir_id' => ['nullable', 'string', Rule::exists('mimir_streams', 'mimir_id')->whereNotNull('playlist_url')],
-            'streamcut_stream_id' => ['nullable', 'integer', Rule::exists('streams', 'id')
-                ->where('user_id', $request->user()->id)
-                ->where('protocol', 'srt')],
+            'streamcut_stream_id' => ['nullable', 'integer', $this->streamExistsRule($request, 'srt')],
             'streamcut_source_path' => ['nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9_-][A-Za-z0-9._-]*$/'],
             'streamcut_sport_event_id' => ['nullable', 'string', 'regex:/^sr:sport_event:[0-9]+$/', Rule::unique('events', 'streamcut_sport_event_id')],
             'first_half_mp4_url' => ['nullable', 'url', 'max:2048', 'regex:/^https?:\/\/[^?#]+\.mp4(?:[?#].*)?$/i'],
             'second_half_mp4_url' => ['nullable', 'url', 'max:2048', 'regex:/^https?:\/\/[^?#]+\.mp4(?:[?#].*)?$/i'],
-        ]);
+        ];
+        if ($isAdmin) {
+            $rules['stream_url'] = ['nullable', 'url', 'max:2048', 'regex:/^https?:\/\//i'];
+            $rules['fine_cut_before_seconds'] = ['nullable', 'integer', 'between:0,120'];
+            $rules['fine_cut_after_seconds'] = ['nullable', 'integer', 'between:0,120'];
+        }
+        $data = $request->validate($rules);
+
+        if (filled($data['stream_url'] ?? null) && (filled($data['stream_id'] ?? null) || filled($data['mimir_id'] ?? null))) {
+            throw ValidationException::withMessages(['stream_url' => 'Izaberite HLS izvor ili unesite direktan URL.']);
+        }
 
         if ($isBasketball) {
             $competition = trim($data['competition_name']);
@@ -81,10 +89,10 @@ class OperatorEventController extends Controller
 
         $usingMimir = filled($data['mimir_id'] ?? null);
         $stream = ! $usingMimir && filled($data['stream_id'] ?? null)
-            ? Stream::query()->where('user_id', $request->user()->id)->where('protocol', 'hls')->findOrFail($data['stream_id'])
+            ? $this->availableStream($request, (int) $data['stream_id'], 'hls')
             : null;
         $srtStream = ! $usingMimir && filled($data['streamcut_stream_id'] ?? null)
-            ? Stream::query()->where('user_id', $request->user()->id)->where('protocol', 'srt')->findOrFail($data['streamcut_stream_id'])
+            ? $this->availableStream($request, (int) $data['streamcut_stream_id'], 'srt')
             : null;
         $sourcePath = $usingMimir ? null : ($srtStream?->srtPath() ?? ($data['streamcut_source_path'] ?? null));
         if ($srtStream && blank($sourcePath)) {
@@ -105,12 +113,14 @@ class OperatorEventController extends Controller
             'stream_id' => $stream?->id,
             'stream_url' => filled($data['mimir_id'] ?? null)
                 ? MimirStream::query()->where('mimir_id', $data['mimir_id'])->value('playlist_url')
-                : ($stream?->url ?? ($srtStream && $sourcePath ? $srtStream->localHlsPreviewUrl($sourcePath) : null)),
+                : ($data['stream_url'] ?? $stream?->url ?? ($srtStream && $sourcePath ? $srtStream->localHlsPreviewUrl($sourcePath) : null)),
             'first_half_mp4_url' => $data['first_half_mp4_url'] ?? null,
             'second_half_mp4_url' => $data['second_half_mp4_url'] ?? null,
             'streamcut_stream_id' => $srtStream?->id,
             'streamcut_source_path' => $sourcePath,
             'streamcut_sport_event_id' => $data['streamcut_sport_event_id'] ?? null,
+            'fine_cut_before_seconds' => $data['fine_cut_before_seconds'] ?? null,
+            'fine_cut_after_seconds' => $data['fine_cut_after_seconds'] ?? null,
         ]);
 
         return redirect()->route('operator.events.show', $event)
@@ -119,8 +129,9 @@ class OperatorEventController extends Controller
 
     public function update(Request $request, Event $event, SportsDataClient $sportsData): RedirectResponse
     {
+        $isAdmin = $request->user()->role === 'admin';
         $isBasketball = $event->sport === Sport::Basketball;
-        $data = $request->validate([
+        $rules = [
             'sport' => ['sometimes', Rule::enum(Sport::class), Rule::in([$event->sport->value])],
             'event_date' => ['required', 'date_format:Y-m-d'],
             'event_time' => ['required', 'date_format:H:i'],
@@ -130,18 +141,25 @@ class OperatorEventController extends Controller
             'competition_api_id' => [Rule::excludeIf($isBasketball), 'nullable', 'integer', 'min:1'],
             'home_club_api_id' => [Rule::excludeIf($isBasketball), 'nullable', 'integer', 'min:1'],
             'away_club_api_id' => [Rule::excludeIf($isBasketball), 'nullable', 'integer', 'min:1'],
-            'stream_id' => ['nullable', 'integer', Rule::exists('streams', 'id')
-                ->where('user_id', $request->user()->id)
-                ->where('protocol', 'hls')],
+            'stream_id' => ['nullable', 'integer', $this->streamExistsRule($request, 'hls')],
             'mimir_id' => ['nullable', 'string', Rule::exists('mimir_streams', 'mimir_id')->whereNotNull('playlist_url')],
-            'streamcut_stream_id' => ['nullable', 'integer', Rule::exists('streams', 'id')
-                ->where('user_id', $request->user()->id)
-                ->where('protocol', 'srt')],
+            'streamcut_stream_id' => ['nullable', 'integer', $this->streamExistsRule($request, 'srt')],
             'streamcut_source_path' => ['nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9_-][A-Za-z0-9._-]*$/'],
             'streamcut_sport_event_id' => ['nullable', 'string', 'max:255', Rule::unique('events', 'streamcut_sport_event_id')->ignore($event->id)],
             'first_half_mp4_url' => ['nullable', 'url', 'max:2048', 'regex:/^https?:\/\/[^?#]+\.mp4(?:[?#].*)?$/i'],
             'second_half_mp4_url' => ['nullable', 'url', 'max:2048', 'regex:/^https?:\/\/[^?#]+\.mp4(?:[?#].*)?$/i'],
-        ]);
+        ];
+        if ($isAdmin) {
+            $rules['stream_url'] = ['nullable', 'url', 'max:2048', 'regex:/^https?:\/\//i'];
+            $rules['fine_cut_before_seconds'] = ['nullable', 'integer', 'between:0,120'];
+            $rules['fine_cut_after_seconds'] = ['nullable', 'integer', 'between:0,120'];
+        }
+        $data = $request->validate($rules);
+
+        $directUrlChanged = $isAdmin && array_key_exists('stream_url', $data) && $data['stream_url'] !== $event->stream_url;
+        if ($directUrlChanged && filled($data['stream_url']) && (filled($data['stream_id'] ?? null) || filled($data['mimir_id'] ?? null))) {
+            throw ValidationException::withMessages(['stream_url' => 'Izaberite HLS izvor ili unesite direktan URL.']);
+        }
 
         $fields = [
             'competition' => ['name' => 'competition_name', 'id' => 'competition_api_id', 'lookup' => 'competition', 'error' => 'Izabrana liga trenutno nije dostupna preko API-ja.'],
@@ -199,7 +217,7 @@ class OperatorEventController extends Controller
         }
         if (array_key_exists('streamcut_stream_id', $data)) {
             $srtStream = filled($data['streamcut_stream_id'])
-                ? Stream::query()->where('user_id', $request->user()->id)->where('protocol', 'srt')->findOrFail($data['streamcut_stream_id'])
+                ? $this->availableStream($request, (int) $data['streamcut_stream_id'], 'srt')
                 : null;
             $updates['streamcut_stream_id'] = $srtStream?->id;
             $updates['streamcut_source_path'] = $srtStream?->srtPath() ?? ($data['streamcut_source_path'] ?? null);
@@ -212,7 +230,7 @@ class OperatorEventController extends Controller
         }
 
         if (filled($data['stream_id'] ?? null)) {
-            $stream = Stream::query()->where('user_id', $request->user()->id)->where('protocol', 'hls')->findOrFail($data['stream_id']);
+            $stream = $this->availableStream($request, (int) $data['stream_id'], 'hls');
             $updates['stream_id'] = $stream->id;
             $updates['stream_url'] = $stream->url;
         } elseif (isset($srtStream) && $srtStream && filled($updates['streamcut_source_path'] ?? null)
@@ -227,10 +245,39 @@ class OperatorEventController extends Controller
             $updates['streamcut_source_path'] = null;
         }
 
+        if ($directUrlChanged && blank($data['stream_id'] ?? null) && blank($data['mimir_id'] ?? null)) {
+            $updates['stream_url'] = $data['stream_url'];
+            $updates['stream_id'] = null;
+        }
+        foreach (['fine_cut_before_seconds', 'fine_cut_after_seconds'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $updates[$field] = $data[$field];
+            }
+        }
+
         $event->update($updates);
 
         return redirect()->route('operator.events.show', $event)
             ->with('status', 'Event je izmenjen.');
+    }
+
+    private function streamExistsRule(Request $request, string $protocol): Exists
+    {
+        $rule = Rule::exists('streams', 'id')->where('protocol', $protocol);
+
+        if ($request->user()->role !== 'admin') {
+            $rule->where('user_id', $request->user()->id);
+        }
+
+        return $rule;
+    }
+
+    private function availableStream(Request $request, int $streamId, string $protocol): Stream
+    {
+        return Stream::query()
+            ->where('protocol', $protocol)
+            ->when($request->user()->role !== 'admin', fn ($query) => $query->where('user_id', $request->user()->id))
+            ->findOrFail($streamId);
     }
 
     private function sportsName(?array $record, bool $isClub = false): ?string
@@ -243,6 +290,12 @@ class OperatorEventController extends Controller
     public function show(Event $event, EventLiveScore $liveScore): View
     {
         $event->load(['stream', 'streamcutStream']);
+        if (auth()->user()->role === 'admin') {
+            $event->loadCount([
+                'streamcutHighlights as streamcut_ready_count' => fn ($query) => $query->where('state', 'final'),
+                'streamcutHighlights as streamcut_missing_count' => fn ($query) => $query->where('state', 'needs_media'),
+            ]);
+        }
         $sections = OperatorWorkspaceController::sections();
         $approvedClips = $event->clips()
             ->with(['event', 'streamcutHighlight'])
@@ -266,7 +319,7 @@ class OperatorEventController extends Controller
             'timelineClips' => $timelineClips,
             'liveScore' => $liveScore->fromClips($event, $timelineClips),
             'clipTypes' => ClipType::operatorTypes($event->sport),
-            'eventStreams' => Stream::query()->where('user_id', auth()->id())->orderBy('name')->get(['id', 'name', 'protocol', 'url']),
+            'eventStreams' => Stream::query()->when(auth()->user()->role !== 'admin', fn ($query) => $query->where('user_id', auth()->id()))->orderBy('name')->get(['id', 'name', 'protocol', 'url']),
             'receivedMp4s' => auth()->user()->allowed_event_id === null
                 ? MimirStream::query()->whereNotNull('url')->where('url', 'like', '%.mp4%')->latest('id')->limit(30)->get(['mimir_id', 'url']) : collect(),
             'receivedHls' => auth()->user()->allowed_event_id === null
