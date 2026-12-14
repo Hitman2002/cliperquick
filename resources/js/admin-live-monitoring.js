@@ -90,6 +90,7 @@ if (adminMonitoring) {
         eventButtons.forEach((button) => {
             const match = button.dataset.search.includes(query);
             button.hidden = !match;
+            button.style.display = match ? '' : 'none';
             if (match) visible += 1;
         });
         adminMonitoring.querySelector('[data-search-empty]').hidden = visible !== 0 || eventButtons.length === 0;

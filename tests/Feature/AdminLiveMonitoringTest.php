@@ -23,12 +23,20 @@ class AdminLiveMonitoringTest extends TestCase
             'protocol' => 'hls',
             'url' => 'https://example.test/event.m3u8',
         ]);
-        $events[0]->update(['stream_id' => $stream->id]);
+        $events[0]->update([
+            'stream_id' => $stream->id,
+            'competition_logo_url' => '/live-monitoring-demo.svg',
+            'home_club_logo_url' => 'https://example.test/home.png',
+            'away_club_logo_url' => 'https://example.test/away.png',
+        ]);
 
         $this->actingAs($admin)->get(route('admin.live-monitoring.index'))
             ->assertOk()
             ->assertSee($manager->email)
-            ->assertSee($events[0]->home_team);
+            ->assertSee($events[0]->home_team)
+            ->assertSee('src="/live-monitoring-demo.svg"', false)
+            ->assertSee('src="https://example.test/home.png"', false)
+            ->assertSee('src="https://example.test/away.png"', false);
 
         $this->actingAs($admin)->post(route('admin.live-monitoring.store'), [
             'manager_id' => $manager->id,

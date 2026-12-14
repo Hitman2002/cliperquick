@@ -25,25 +25,22 @@
                 <label class="mb-4 block text-xs font-semibold text-[#c5b7d8]">Pronađi event
                     <input data-event-search type="search" placeholder="Tim, takmičenje ili ID" class="mt-1 block w-full rounded-xl border border-[#514762] bg-[#211a2e] px-3 py-2.5 text-sm font-normal text-white outline-none placeholder:text-[#9e92ad] focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
                 </label>
-                <div class="grid max-h-[65vh] gap-3 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-3">
+                <div class="grid max-h-[65vh] gap-4 overflow-y-auto pr-1 sm:grid-cols-2">
                     @forelse ($events as $event)
-                        <button data-event-option data-event-id="{{ $event->id }}" data-event-name="{{ $event->home_team }} — {{ $event->away_team }}" data-search="{{ mb_strtolower($event->id.' '.$event->competition.' '.$event->home_team.' '.$event->away_team) }}" type="button" aria-pressed="false" class="min-w-0 touch-pan-y select-none rounded-xl border border-[#4d3d63] bg-[#21172d] p-4 text-left transition hover:border-[#c8ff45]/70 hover:bg-[#2a1d3b] focus-visible:outline-2 focus-visible:outline-[#c8ff45]">
-                            <span class="flex items-start justify-between gap-2">
-                                <span class="text-[11px] font-bold uppercase tracking-wide text-[#c8ff45]">{{ $event->competition }}</span>
-                                <span class="rounded-md border border-white/10 bg-[#171120] px-2 py-0.5 text-[10px] font-bold text-[#bcb4ca]">#{{ $event->id }}</span>
-                            </span>
-                            <span class="mt-2 block text-sm font-bold text-white">{{ $event->home_team }} — {{ $event->away_team }}</span>
-                            @if ($assignedTo->has($event->id))
-                                <span class="mt-2 block text-xs font-semibold text-[#c8ff45]">Dodeljen: {{ $assignedTo->get($event->id) }}</span>
-                            @endif
-                            <span class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#bcb4ca]">
-                                <span>{{ $event->kickoff_at->format('d.m.Y. H:i') }}</span>
-                                <span>· {{ $event->status->label() }}</span>
-                                <span>· {{ $event->stream_url || $event->stream_id ? 'Video izvor' : 'Bez video izvora' }}</span>
+                        <button data-event-option data-event-id="{{ $event->id }}" data-event-name="{{ $event->home_team }} — {{ $event->away_team }}" data-search="{{ mb_strtolower($event->id.' '.$event->competition.' '.$event->home_team.' '.$event->away_team) }}" type="button" aria-pressed="false" class="group flex min-w-0 touch-pan-y select-none flex-col overflow-hidden rounded-2xl border border-[#5a466e] bg-[#120d1c]/95 text-left shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition hover:-translate-y-0.5 hover:border-[#c8ff45]/70 hover:shadow-[0_0_22px_rgba(213,255,98,0.12)] focus-visible:outline-2 focus-visible:outline-[#c8ff45]">
+                            <x-event-poster :event="$event" size="sm" theme="neon" :cached-images="true" />
+                            <span class="flex w-full flex-1 flex-col gap-2 border-t border-white/10 px-4 py-4">
+                                <span class="text-[10px] font-bold uppercase tracking-[0.16em] text-[#bcb4ca]">{{ $event->sport->label() }} · {{ $event->competition }}</span>
+                                <span class="truncate text-sm font-bold text-white" title="{{ $event->home_team }} — {{ $event->away_team }}">{{ $event->home_team }} — {{ $event->away_team }}</span>
+                                <span class="text-xs text-[#bcb4ca]">{{ $event->kickoff_at->copy()->utc()->format('d.m.Y. H:i') }} UTC</span>
+                                <span class="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2 text-xs">
+                                    <span class="{{ $assignedTo->has($event->id) ? 'font-semibold text-[#c8ff45]' : 'text-[#bcb4ca]' }}">{{ $assignedTo->has($event->id) ? 'Dodeljen: '.$assignedTo->get($event->id) : 'Slobodan za dodelu' }}</span>
+                                    <span class="rounded-md border border-white/10 bg-[#171120] px-2 py-0.5 text-[10px] font-bold text-[#bcb4ca]">#{{ $event->id }}</span>
+                                </span>
                             </span>
                         </button>
                     @empty
-                        <p class="rounded-xl border border-dashed border-[#514762] bg-[#140f21]/90 p-8 text-center text-sm text-[#bcb4ca] sm:col-span-2 xl:col-span-3">Još nema eventa. Kreirajte ih u Events delu aplikacije.</p>
+                        <p class="rounded-xl border border-dashed border-[#514762] bg-[#140f21]/90 p-8 text-center text-sm text-[#bcb4ca] sm:col-span-2">Još nema eventa. Kreirajte ih u Events delu aplikacije.</p>
                     @endforelse
                 </div>
                 <p data-search-empty hidden class="mt-4 text-sm text-[#bcb4ca]">Nema eventa koji odgovaraju pretrazi.</p>

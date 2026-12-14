@@ -29,7 +29,12 @@ class AdminLiveMonitoringController extends Controller
             'current' => $sections['admin-live-monitoring'],
             'events' => Event::query()
                 ->orderByDesc('kickoff_at')
-                ->get(['id', 'competition', 'home_team', 'away_team', 'status', 'kickoff_at', 'stream_url', 'stream_id']),
+                ->get([
+                    'id', 'sport', 'competition', 'competition_logo_url',
+                    'home_team', 'away_team', 'home_club_logo_url', 'away_club_logo_url',
+                    'home_score', 'away_score', 'home_penalties', 'away_penalties', 'went_to_extra_time',
+                    'status', 'kickoff_at', 'venue_image_path', 'stream_url', 'stream_id',
+                ]),
             'managers' => $managers,
             'assignedTo' => $managers->flatMap(fn (User $manager) => $manager->liveMonitoringEvents->mapWithKeys(
                 fn (Event $event) => [$event->id => $manager->name]
