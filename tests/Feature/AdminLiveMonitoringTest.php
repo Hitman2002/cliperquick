@@ -44,6 +44,13 @@ class AdminLiveMonitoringTest extends TestCase
         ])->assertRedirect(route('admin.live-monitoring.index'));
 
         $this->assertSame($events->take(4)->pluck('id')->all(), $manager->liveMonitoringEvents()->pluck('events.id')->all());
+        $this->actingAs($admin)->get(route('admin.live-monitoring.index'))
+            ->assertOk()
+            ->assertSee('data-assignment-filter="assigned"', false)
+            ->assertSee('data-assignment-filter="unassigned"', false)
+            ->assertSee('data-event-id="'.$events[0]->id.'" data-assigned-manager-id="'.$manager->id.'"', false)
+            ->assertSee('data-event-id="'.$events[4]->id.'" data-assigned-manager-id=""', false)
+            ->assertSee('data-manager-filter data-manager-id="'.$manager->id.'"', false);
         $this->actingAs($manager)->get(route('operator.workspace', ['section' => 'live-monitoring']))
             ->assertOk()
             ->assertSee('data-event-id="'.$events[0]->id.'"', false)

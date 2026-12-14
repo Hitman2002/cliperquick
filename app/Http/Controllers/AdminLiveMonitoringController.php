@@ -22,6 +22,12 @@ class AdminLiveMonitoringController extends Controller
             ->with('liveMonitoringEvents:id,home_team,away_team')
             ->orderBy('name')
             ->get(['id', 'name', 'email']);
+        $assignedTo = $managers->flatMap(fn (User $manager) => $manager->liveMonitoringEvents->mapWithKeys(
+            fn (Event $event) => [$event->id => $manager->name]
+        ));
+        $assignedManagerIds = $managers->flatMap(fn (User $manager) => $manager->liveMonitoringEvents->mapWithKeys(
+            fn (Event $event) => [$event->id => $manager->id]
+        ));
 
         return view('admin-live-monitoring', [
             'section' => 'admin-live-monitoring',
@@ -36,9 +42,8 @@ class AdminLiveMonitoringController extends Controller
                     'status', 'kickoff_at', 'venue_image_path', 'stream_url', 'stream_id',
                 ]),
             'managers' => $managers,
-            'assignedTo' => $managers->flatMap(fn (User $manager) => $manager->liveMonitoringEvents->mapWithKeys(
-                fn (Event $event) => [$event->id => $manager->name]
-            )),
+            'assignedTo' => $assignedTo,
+            'assignedManagerIds' => $assignedManagerIds,
         ]);
     }
 

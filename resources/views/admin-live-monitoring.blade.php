@@ -13,7 +13,7 @@
             <section aria-labelledby="event-list-heading" class="min-w-0 rounded-2xl border border-[#4d3d63] bg-[#120d1c]/95 p-5 shadow-[0_18px_48px_rgba(0,0,0,0.35)]">
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h2 id="event-list-heading" class="text-lg font-bold text-white">Svi eventi <span class="text-sm font-medium text-[#c8ff45]">({{ $events->count() }})</span></h2>
+                        <h2 id="event-list-heading" class="text-lg font-bold text-white"><span data-event-list-title>Svi eventi</span> <span data-event-list-count class="text-sm font-medium text-[#c8ff45]">({{ $events->count() }})</span></h2>
                         <p data-selection-count class="mt-1 text-xs text-[#bcb4ca]" role="status">Izabrano 0 od 4</p>
                     </div>
                     <button data-clear-selection type="button" class="rounded-lg border border-[#5a466e] bg-[#241a31] px-3 py-2 text-xs font-semibold text-[#e6deef] transition hover:bg-[#3b2950] focus-visible:outline-2 focus-visible:outline-[#c8ff45]">Poništi izbor</button>
@@ -21,9 +21,14 @@
                 <label class="mb-4 block text-xs font-semibold text-[#c5b7d8]">Pronađi event
                     <input data-event-search type="search" placeholder="Tim, takmičenje ili ID" class="mt-1 block w-full rounded-xl border border-[#514762] bg-[#211a2e] px-3 py-2.5 text-sm font-normal text-white outline-none placeholder:text-[#9e92ad] focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
                 </label>
+                <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="Prikaz eventa">
+                    <button data-assignment-filter="all" type="button" aria-pressed="true" class="rounded-lg border border-[#c8ff45] bg-[#c8ff45]/15 px-3 py-1.5 text-xs font-semibold text-[#d5ff62] transition hover:border-[#c8ff45] focus-visible:outline-2 focus-visible:outline-[#c8ff45]">Svi ({{ $events->count() }})</button>
+                    <button data-assignment-filter="assigned" type="button" aria-pressed="false" class="rounded-lg border border-[#5a466e] bg-[#241a31] px-3 py-1.5 text-xs font-semibold text-[#e6deef] transition hover:border-[#c8ff45] focus-visible:outline-2 focus-visible:outline-[#c8ff45]">Dodeljeni ({{ $assignedTo->count() }})</button>
+                    <button data-assignment-filter="unassigned" type="button" aria-pressed="false" class="rounded-lg border border-[#5a466e] bg-[#241a31] px-3 py-1.5 text-xs font-semibold text-[#e6deef] transition hover:border-[#c8ff45] focus-visible:outline-2 focus-visible:outline-[#c8ff45]">Nedodeljeni ({{ $events->count() - $assignedTo->count() }})</button>
+                </div>
                 <div class="grid max-h-[65vh] gap-3 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                     @forelse ($events as $event)
-                        <button data-event-option data-event-id="{{ $event->id }}" data-event-name="{{ $event->home_team }} - {{ $event->away_team }}" data-search="{{ mb_strtolower($event->id.' '.$event->competition.' '.$event->home_team.' '.$event->away_team) }}" type="button" aria-pressed="false" class="group relative flex min-w-0 touch-pan-y select-none flex-col overflow-hidden rounded-2xl border border-[#5a466e] bg-[#120d1c]/95 text-left shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition hover:-translate-y-0.5 hover:border-[#c8ff45]/70 hover:shadow-[0_0_22px_rgba(213,255,98,0.12)] focus-visible:outline-2 focus-visible:outline-[#c8ff45]">
+                        <button data-event-option data-event-id="{{ $event->id }}" data-assigned-manager-id="{{ $assignedManagerIds->get($event->id) }}" data-event-name="{{ $event->home_team }} - {{ $event->away_team }}" data-search="{{ mb_strtolower($event->id.' '.$event->competition.' '.$event->home_team.' '.$event->away_team) }}" type="button" aria-pressed="false" class="group relative flex min-w-0 touch-pan-y select-none flex-col overflow-hidden rounded-2xl border border-[#5a466e] bg-[#120d1c]/95 text-left shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition hover:-translate-y-0.5 hover:border-[#c8ff45]/70 hover:shadow-[0_0_22px_rgba(213,255,98,0.12)] focus-visible:outline-2 focus-visible:outline-[#c8ff45]">
                             <x-event-poster :event="$event" size="sm" theme="neon" :cached-images="true" />
                             <span aria-hidden="true" class="pointer-events-none absolute left-1 top-1 z-20 hidden size-6 items-center justify-center rounded-full border-2 border-[#171120] bg-[#c8ff45] text-[#171120] shadow-md group-aria-pressed:flex">
                                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" class="size-3.5"><path d="m4 10 4 4 8-8"/></svg>
@@ -42,7 +47,7 @@
                         <p class="rounded-xl border border-dashed border-[#514762] bg-[#140f21]/90 p-8 text-center text-sm text-[#bcb4ca] sm:col-span-2">Još nema eventa. Kreirajte ih u Events delu aplikacije.</p>
                     @endforelse
                 </div>
-                <p data-search-empty hidden class="mt-4 text-sm text-[#bcb4ca]">Nema eventa koji odgovaraju pretrazi.</p>
+                <p data-search-empty hidden class="mt-4 text-sm text-[#bcb4ca]">Nema eventa za izabrani prikaz.</p>
             </section>
 
             <aside aria-labelledby="manager-list-heading" class="rounded-2xl border border-[#4d3d63] bg-[#120d1c]/95 p-5 shadow-[0_18px_48px_rgba(0,0,0,0.35)] lg:self-start">
@@ -50,10 +55,11 @@
                 <ul class="mt-4 max-h-[65vh] divide-y divide-white/10 overflow-y-auto">
                     @forelse ($managers as $manager)
                         <li class="py-3 first:pt-0 last:pb-0">
-                            <div class="flex items-center gap-3">
+                            <button data-manager-filter data-manager-id="{{ $manager->id }}" data-manager-name="{{ $manager->name }}" type="button" aria-pressed="false" class="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition hover:bg-[#2a1d3b] focus-visible:outline-2 focus-visible:outline-[#c8ff45]">
                                 <span class="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#c8ff45]/35 bg-[#c8ff45]/10 text-sm font-bold text-[#c8ff45]" aria-hidden="true">{{ mb_strtoupper(mb_substr($manager->name, 0, 1)) }}</span>
-                                <span class="min-w-0"><span class="block truncate text-sm font-bold text-white">{{ $manager->name }}</span><span class="block truncate text-xs text-[#bcb4ca]">{{ $manager->email }}</span></span>
-                            </div>
+                                <span class="min-w-0 flex-1"><span class="block truncate text-sm font-bold text-white">{{ $manager->name }}</span><span class="block truncate text-xs text-[#bcb4ca]">{{ $manager->email }}</span></span>
+                                <span class="rounded-md bg-[#c8ff45]/10 px-2 py-1 text-xs font-semibold text-[#c8ff45]">{{ $manager->liveMonitoringEvents->count() }}</span>
+                            </button>
                         </li>
                     @empty
                         <li class="rounded-xl border border-dashed border-[#514762] bg-[#140f21]/90 p-5 text-center text-sm text-[#bcb4ca]">Nema Live Manager naloga.</li>
