@@ -42,21 +42,24 @@ if (assignmentRoot) {
 
     cards.forEach((card) => {
         let holdTimer;
+        let longPressActivated = false;
         const cancelHold = () => window.clearTimeout(holdTimer);
-        card.addEventListener('dblclick', (event) => {
-            event.preventDefault();
-            cancelHold();
-            toggle(card);
-        });
         card.addEventListener('pointerdown', (event) => {
             if (event.pointerType === 'mouse' && event.button !== 0) return;
             cancelHold();
-            holdTimer = window.setTimeout(() => toggle(card), 550);
+            longPressActivated = false;
+            holdTimer = window.setTimeout(() => {
+                longPressActivated = true;
+                toggle(card);
+            }, 550);
         });
         ['pointerup', 'pointerleave', 'pointercancel'].forEach(name => card.addEventListener(name, cancelHold));
-        card.addEventListener('keydown', (event) => {
-            if (event.key !== 'Enter' && event.key !== ' ') return;
-            event.preventDefault();
+        card.addEventListener('click', (event) => {
+            if (longPressActivated) {
+                longPressActivated = false;
+                return;
+            }
+            if (event.detail > 1) return;
             toggle(card);
         });
     });
