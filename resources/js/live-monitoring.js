@@ -127,7 +127,9 @@ monitorCards.forEach((card) => {
             const left = Math.max(0, ((start - range.start) / (range.end - range.start)) * 100);
             const right = Math.min(100, ((end - range.start) / (range.end - range.start)) * 100);
             const marker = document.createElement('span');
-            marker.className = 'absolute top-0 h-full min-w-[3px] rounded-sm border border-amber-200 bg-amber-400/85 shadow-[0_0_8px_#fbbf24]';
+            marker.className = clip.approved
+                ? 'absolute top-0 h-full min-w-[3px] rounded-sm border border-emerald-200 bg-emerald-400/85 shadow-[0_0_8px_#34d399]'
+                : 'absolute top-0 h-full min-w-[3px] rounded-sm border border-amber-200 bg-amber-400/85 shadow-[0_0_8px_#fbbf24]';
             marker.style.left = `${left}%`;
             marker.style.width = `${Math.max(0, right - left)}%`;
             marker.title = clip.title;

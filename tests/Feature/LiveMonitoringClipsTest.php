@@ -46,6 +46,7 @@ class LiveMonitoringClipsTest extends TestCase
             ->assertJsonCount(1, 'clips')
             ->assertJsonPath('clips.0.id', $clip->id)
             ->assertJsonPath('clips.0.streamId', $ownStream->id)
+            ->assertJsonPath('clips.0.approved', false)
             ->assertJsonPath('clips.0.startEpoch', 1797249600000)
             ->assertJsonPath('clips.0.endEpoch', 1797249608000)
             ->assertJsonPath('clips.0.startSeconds', 120);

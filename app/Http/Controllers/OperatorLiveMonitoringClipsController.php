@@ -59,6 +59,7 @@ class OperatorLiveMonitoringClipsController extends Controller
             return [
                 'id' => $clip->id,
                 'streamId' => $streamId,
+                'approved' => $clip->status === ClipStatus::Approved,
                 'startEpoch' => $startEpoch,
                 'endEpoch' => $endEpoch,
                 'sourceUrl' => $clip->source_video_url,
