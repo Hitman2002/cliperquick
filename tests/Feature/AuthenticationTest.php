@@ -19,15 +19,24 @@ class AuthenticationTest extends TestCase
         $this->get('/dashboard')->assertRedirect('/login');
     }
 
-    public function test_admin_can_log_in_and_open_admin_page(): void
+    public function test_admin_logs_in_to_shared_workspace_and_opens_admin_tabs(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'password' => 'Password123!']);
 
         $this->post('/login', ['email' => $admin->email, 'password' => 'Password123!'])
-            ->assertRedirect('/dashboard');
+            ->assertRedirect('/operator/events');
 
         $this->assertAuthenticatedAs($admin);
-        $this->get('/admin')->assertOk();
+        $this->get('/dashboard')->assertRedirect('/operator/events');
+        $this->get('/operator/events')->assertOk()
+            ->assertSee('title="Admin eventi"', false)
+            ->assertSee('title="Dodela streamova"', false);
+        $this->get('/admin')->assertOk()
+            ->assertSee('id="operator-navigation"', false)
+            ->assertSee('aria-current="page"', false);
+        $this->get('/admin/live-monitoring')->assertOk()
+            ->assertSee('id="operator-navigation"', false)
+            ->assertSee('aria-current="page"', false);
     }
 
     public function test_remember_me_creates_a_persistent_login_token(): void
@@ -42,7 +51,7 @@ class AuthenticationTest extends TestCase
             'email' => $admin->email,
             'password' => 'Password123!',
             'remember' => '1',
-        ])->assertRedirect('/dashboard');
+        ])->assertRedirect('/operator/events');
 
         $this->assertAuthenticatedAs($admin);
         $this->assertNotNull($admin->fresh()->remember_token);
@@ -84,7 +93,7 @@ class AuthenticationTest extends TestCase
         $this->get('/admin')->assertForbidden();
     }
 
-    public function test_live_monitoring_tab_and_page_are_available_only_to_live_manager(): void
+    public function test_live_monitoring_tab_and_page_are_available_to_live_manager_and_admin(): void
     {
         $liveManager = User::factory()->create(['role' => 'live_manager']);
 
@@ -95,6 +104,9 @@ class AuthenticationTest extends TestCase
             ->assertOk()
             ->assertSee('LiveMonitroing')
             ->assertSee('aria-current="page"', false);
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)->get('/operator/live-monitoring')->assertOk();
 
         foreach (['operator', 'stream_operator'] as $role) {
             $user = User::factory()->create(['role' => $role]);
@@ -129,7 +141,7 @@ class AuthenticationTest extends TestCase
                 ->assertOk()
                 ->assertSee('aria-current="page"', false)
                 ->assertDontSee('title="Profile"', false)
-                ->assertDontSee('title="Settings"', false);
+                ->assertSee('title="Settings"', false);
         }
 
         $this->actingAs($operator)->get('/operator/profile')
@@ -139,10 +151,11 @@ class AuthenticationTest extends TestCase
         $this->actingAs($operator)->get('/operator/unknown')->assertNotFound();
     }
 
-    public function test_admin_cannot_open_operator_workspace(): void
+    public function test_admin_can_open_shared_workspace_while_operator_actions_keep_their_permissions(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
 
-        $this->actingAs($admin)->get('/operator/events')->assertForbidden();
+        $this->actingAs($admin)->get('/operator/events')->assertOk();
+        $this->actingAs($admin)->post(route('operator.events.store'), [])->assertForbidden();
     }
 }

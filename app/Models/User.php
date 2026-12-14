@@ -20,7 +20,7 @@ class User extends Authenticatable
 
     public function isWorkspaceUser(): bool
     {
-        return in_array($this->role, ['operator', 'live_manager', 'stream_operator'], true);
+        return in_array($this->role, ['admin', 'operator', 'live_manager', 'stream_operator'], true);
     }
 
     public function roleLabel(): string

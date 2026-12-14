@@ -11,7 +11,12 @@ class AdminEventController extends Controller
 {
     public function index(): View
     {
+        $sections = OperatorWorkspaceController::sections();
+
         return view('admin', [
+            'section' => 'admin-events',
+            'sections' => $sections,
+            'current' => $sections['admin-events'],
             'events' => Event::query()
                 ->withCount(['streamcutHighlights as streamcut_ready_count' => fn ($query) => $query->where('state', 'final'),
                     'streamcutHighlights as streamcut_missing_count' => fn ($query) => $query->where('state', 'needs_media')])

@@ -1,20 +1,7 @@
-<!doctype html>
-<html lang="sr">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Događaji · Admin · {{ config('app.name') }}</title>
-    <link rel="icon" type="image/png" href="{{ asset('cliperquick-favicon.png') }}">
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-</head>
-<body class="min-h-screen bg-[#f5f7fb] font-sans text-slate-900 antialiased">
-    <header class="border-b border-slate-200 bg-white">
-        <div class="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-            <span class="text-lg font-bold text-[#102447]">CliperQuick<span class="text-[#315fae]">.</span> <span class="ml-3 text-xs font-semibold uppercase tracking-[0.15em] text-slate-400">Admin</span></span>
-            <form method="POST" action="{{ route('logout') }}">@csrf<button class="text-sm font-semibold text-slate-600 hover:text-[#315fae]">Odjavi se</button></form>
-        </div>
-    </header>
-    <main class="mx-auto max-w-6xl px-6 py-10">
+@extends('layouts.operator')
+
+@section('content')
+    <div class="mx-auto max-w-6xl rounded-2xl bg-[#f5f7fb] p-5 shadow-[0_18px_48px_rgba(0,0,0,0.35)] sm:p-8">
         <div class="mb-8">
             <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#6b84b3]">Administracija</p>
             <h1 class="mt-2 text-3xl font-bold text-[#102447]">Događaji i video izvori</h1>
@@ -78,6 +65,5 @@
             @endforelse
         </div>
         <div class="mt-6">{{ $events->links() }}</div>
-    </main>
-</body>
-</html>
+    </div>
+@endsection

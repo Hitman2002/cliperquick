@@ -14,7 +14,12 @@ class AdminLiveMonitoringController extends Controller
 {
     public function index(): View
     {
+        $sections = OperatorWorkspaceController::sections();
+
         return view('admin-live-monitoring', [
+            'section' => 'admin-live-monitoring',
+            'sections' => $sections,
+            'current' => $sections['admin-live-monitoring'],
             'events' => Event::query()
                 ->orderByDesc('kickoff_at')
                 ->get(['id', 'competition', 'home_team', 'away_team', 'status', 'kickoff_at', 'stream_url', 'stream_id']),

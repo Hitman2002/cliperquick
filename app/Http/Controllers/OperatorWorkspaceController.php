@@ -78,7 +78,7 @@ class OperatorWorkspaceController extends Controller
     }
 
     /**
-     * @return array<string, array{title: string, description: string}>
+     * @return array<string, array{title: string, description: string, route?: string}>
      */
     public static function sections(): array
     {
@@ -91,8 +91,13 @@ class OperatorWorkspaceController extends Controller
             'settings' => ['title' => 'Settings', 'description' => 'Podešavanja vašeg radnog prostora.'],
         ];
 
-        if (auth()->user()?->role === 'live_manager') {
+        if (in_array(auth()->user()?->role, ['admin', 'live_manager'], true)) {
             $sections = ['live-monitoring' => ['title' => 'LiveMonitroing', 'description' => 'Pregled prenosa uživo.']] + $sections;
+        }
+
+        if (auth()->user()?->role === 'admin') {
+            $sections['admin-events'] = ['title' => 'Admin eventi', 'description' => 'Video izvori i podešavanja eventa.', 'route' => 'admin'];
+            $sections['admin-live-monitoring'] = ['title' => 'Dodela streamova', 'description' => 'Dodela četiri eventa Live Manager nalogu.', 'route' => 'admin.live-monitoring.index'];
         }
 
         if (auth()->user()?->allowed_event_id !== null) {

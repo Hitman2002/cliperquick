@@ -36,7 +36,7 @@
             <nav id="operator-navigation" class="sidebar-nav flex gap-1 overflow-x-auto px-2 pb-5 md:flex-col md:gap-1 md:overflow-visible md:pb-0" aria-label="Glavna navigacija">
                 @foreach ($sections as $key => $item)
                     @continue($key === 'profile')
-                    <a href="{{ route('operator.workspace', ['section' => $key]) }}" title="{{ $item['title'] }}" @if($section === $key) aria-current="page" @endif class="sidebar-nav-link group flex shrink-0 items-center gap-2 rounded-xl px-2 py-2.5 text-[15.5px] font-medium transition md:w-full {{ $section === $key ? 'bg-[#d5ff62] text-[#171321] shadow-[0_0_18px_rgba(213,255,98,0.17)]' : 'text-[#d0cadb] hover:bg-white/8 hover:text-white' }}">
+                    <a href="{{ isset($item['route']) ? route($item['route']) : route('operator.workspace', ['section' => $key]) }}" title="{{ $item['title'] }}" @if($section === $key) aria-current="page" @endif class="sidebar-nav-link group flex shrink-0 items-center gap-2 rounded-xl px-2 py-2.5 text-[15.5px] font-medium transition md:w-full {{ $section === $key ? 'bg-[#d5ff62] text-[#171321] shadow-[0_0_18px_rgba(213,255,98,0.17)]' : 'text-[#d0cadb] hover:bg-white/8 hover:text-white' }}">
                         <span class="flex h-[31px] w-[31px] shrink-0 items-center justify-center rounded-lg {{ $section === $key ? 'bg-black/10' : 'bg-white/8 group-hover:bg-white/12' }}" aria-hidden="true">
                             @switch($key)
                                 @case('live-monitoring') <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[21px] w-[21px]"><path d="M3 12h3l2-4 4 8 2-4h7"/><circle cx="19" cy="12" r="2"/></svg> @break
@@ -46,6 +46,8 @@
                                 @case('streams') <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[21px] w-[21px]"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3V9Z"/></svg> @break
                                 @case('profile') <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[21px] w-[21px]"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg> @break
                                 @case('settings') <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[21px] w-[21px]"><circle cx="12" cy="12" r="3"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg> @break
+                                @case('admin-events') <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[21px] w-[21px]"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg> @break
+                                @case('admin-live-monitoring') <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[21px] w-[21px]"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 12h8M12 8v8"/></svg> @break
                             @endswitch
                         </span>
                         <span class="sidebar-label truncate">{{ $item['title'] }}</span>
