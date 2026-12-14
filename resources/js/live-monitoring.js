@@ -144,7 +144,7 @@ monitorCards.forEach((card) => {
             let marker = markerElements.get(key);
             if (!marker) {
                 marker = document.createElement('span');
-                marker.className = 'pointer-events-auto absolute top-0 h-5 w-1.5 -translate-x-1/2 cursor-help rounded-sm border border-[#21172d] bg-orange-400 shadow-[0_0_0_1px_#fdba74,0_0_10px_#fb923c]';
+                marker.className = 'pointer-events-auto absolute top-0 h-5 w-1.5 -translate-x-1/2 cursor-help rounded-sm border border-[#21172d] bg-orange-400';
                 markers.append(marker);
                 markerElements.set(key, marker);
             }
