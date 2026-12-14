@@ -83,7 +83,7 @@ class OperatorWorkspaceController extends Controller
     public static function sections(): array
     {
         $sections = [
-            'events' => ['title' => 'Events', 'description' => 'Pregled i organizacija događaja.'],
+            'events' => ['title' => auth()->user()?->role === 'admin' ? 'Upravljanje eventima' : 'Events', 'description' => 'Pregled i organizacija događaja.'],
             'clipers-combo' => ['title' => 'ClipersCombo', 'description' => 'Highlight klipovi spremni za obradu.'],
             'storage-box' => ['title' => 'Storage Box', 'description' => 'Odobreni klipovi po događajima.'],
             'streams' => ['title' => 'Streams', 'description' => 'Pregled vaših streamova.'],
