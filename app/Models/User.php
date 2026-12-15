@@ -8,15 +8,22 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'role', 'allowed_event_id', 'company_id'])]
+#[Fillable(['name', 'first_name', 'last_name', 'email', 'password', 'role', 'allowed_event_id', 'company_id', 'permission_starts_at', 'permission_ends_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, SoftDeletes;
+
+    public function canAccessNow(): bool
+    {
+        return ($this->permission_starts_at === null || now()->greaterThanOrEqualTo($this->permission_starts_at))
+            && ($this->permission_ends_at === null || now()->lessThanOrEqualTo($this->permission_ends_at));
+    }
 
     public function roleLabel(): string
     {
@@ -46,6 +53,8 @@ class User extends Authenticatable
             'password' => 'hashed',
             'allowed_event_id' => 'integer',
             'company_id' => 'integer',
+            'permission_starts_at' => 'datetime',
+            'permission_ends_at' => 'datetime',
         ];
     }
 }

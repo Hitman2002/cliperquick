@@ -2,17 +2,19 @@
 
 use App\Http\Controllers\AdminAdministrationController;
 use App\Http\Controllers\AdminEventController;
+use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MimirTestModeController;
 use App\Http\Controllers\OperatorClipController;
 use App\Http\Controllers\OperatorEventController;
-use App\Http\Controllers\ScoreboardSyncController;
 use App\Http\Controllers\OperatorStorageController;
 use App\Http\Controllers\OperatorStreamController;
 use App\Http\Controllers\OperatorWorkspaceController;
 use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\ScoreboardSyncController;
 use App\Http\Controllers\SportsDataSearchController;
 use App\Http\Controllers\StreamcutKickoffController;
+use App\Http\Middleware\EnsureUserWithinAccessPeriod;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/login');
@@ -31,7 +33,7 @@ Route::middleware('guest')->group(function () {
     Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:5,1')->name('password.update');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', EnsureUserWithinAccessPeriod::class])->group(function () {
     Route::get('/dashboard', fn () => auth()->user()->role === 'operator'
         ? redirect()->route('operator.workspace', ['section' => 'events'])
         : view('dashboard'))->name('dashboard');
@@ -132,6 +134,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/administration', [AdminAdministrationController::class, 'index'])
         ->middleware('role:admin')
         ->name('admin.administration.index');
+    Route::patch('/admin/administration/users/{user}', [AdminUserController::class, 'update'])
+        ->middleware('role:admin')
+        ->name('admin.users.update');
+    Route::delete('/admin/administration/users/{user}', [AdminUserController::class, 'destroy'])
+        ->middleware('role:admin')
+        ->name('admin.users.destroy');
     Route::patch('/admin/events/{event}/stream', [AdminEventController::class, 'updateStream'])
         ->middleware('role:admin')
         ->name('admin.events.stream.update');

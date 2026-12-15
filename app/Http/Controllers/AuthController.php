@@ -31,6 +31,14 @@ class AuthController extends Controller
             ])->onlyInput('email');
         }
 
+        if (! $request->user()->canAccessNow()) {
+            Auth::logout();
+
+            return back()->withErrors([
+                'email' => 'Pristup ovom nalogu trenutno nije dozvoljen.',
+            ])->onlyInput('email');
+        }
+
         $request->session()->regenerate();
 
         return redirect()->route(

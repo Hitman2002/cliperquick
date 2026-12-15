@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Company;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -23,7 +24,11 @@ class AdminAdministrationController extends Controller
             'section' => 'administration',
             'sections' => $sections,
             'current' => $sections['administration'],
-            'users' => User::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'email', 'role']),
+            'users' => User::query()->orderBy('name')->orderBy('id')->get([
+                'id', 'name', 'first_name', 'last_name', 'email', 'role', 'company_id',
+                'permission_starts_at', 'permission_ends_at',
+            ]),
+            'companies' => Company::query()->orderBy('name')->get(['id', 'name']),
             'activeUserIds' => $activeUserIds,
         ]);
     }
