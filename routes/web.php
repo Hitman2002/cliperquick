@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminAdministrationController;
 use App\Http\Controllers\AdminEventController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MimirTestModeController;
@@ -128,6 +129,9 @@ Route::middleware('auth')->group(function () {
             ->name('operator.settings.mimir-test-mode.update');
     });
     Route::get('/admin', [AdminEventController::class, 'index'])->middleware('role:admin')->name('admin');
+    Route::get('/admin/administration', [AdminAdministrationController::class, 'index'])
+        ->middleware('role:admin')
+        ->name('admin.administration.index');
     Route::patch('/admin/events/{event}/stream', [AdminEventController::class, 'updateStream'])
         ->middleware('role:admin')
         ->name('admin.events.stream.update');

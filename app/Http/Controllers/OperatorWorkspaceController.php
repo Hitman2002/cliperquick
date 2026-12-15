@@ -64,7 +64,7 @@ class OperatorWorkspaceController extends Controller
     }
 
     /**
-     * @return array<string, array{title: string, description: string}>
+     * @return array<string, array{title: string, description: string, route?: string}>
      */
     public static function sections(): array
     {
@@ -76,6 +76,10 @@ class OperatorWorkspaceController extends Controller
             'profile' => ['title' => 'Profile', 'description' => 'Podaci o vašem nalogu.'],
             'settings' => ['title' => 'Settings', 'description' => 'Podešavanja vašeg radnog prostora.'],
         ];
+
+        if (auth()->user()?->role === 'admin') {
+            $sections['administration'] = ['title' => 'Administration', 'description' => 'Pregled naloga i njihovog statusa.', 'route' => 'admin.administration.index'];
+        }
 
         if (auth()->user()?->allowed_event_id !== null) {
             unset($sections['settings']);
