@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminAdministrationController;
+use App\Http\Controllers\AdminCompanyController;
 use App\Http\Controllers\AdminEventController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AuthController;
@@ -134,6 +135,18 @@ Route::middleware(['auth', EnsureUserWithinAccessPeriod::class])->group(function
     Route::get('/admin/administration', [AdminAdministrationController::class, 'index'])
         ->middleware('role:admin')
         ->name('admin.administration.index');
+    Route::get('/admin/administration/export', [AdminAdministrationController::class, 'export'])
+        ->middleware('role:admin')
+        ->name('admin.administration.export');
+    Route::post('/admin/administration/companies', [AdminCompanyController::class, 'store'])
+        ->middleware('role:admin')
+        ->name('admin.companies.store');
+    Route::post('/admin/administration/users', [AdminUserController::class, 'store'])
+        ->middleware('role:admin')
+        ->name('admin.users.store');
+    Route::post('/admin/administration/invitations', [AdminUserController::class, 'invite'])
+        ->middleware(['role:admin', 'throttle:10,1'])
+        ->name('admin.users.invite');
     Route::patch('/admin/administration/users/{user}', [AdminUserController::class, 'update'])
         ->middleware('role:admin')
         ->name('admin.users.update');

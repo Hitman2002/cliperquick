@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'first_name', 'last_name', 'email', 'password', 'role', 'allowed_event_id', 'company_id', 'permission_starts_at', 'permission_ends_at'])]
+#[Fillable(['name', 'first_name', 'last_name', 'email', 'password', 'role', 'allowed_event_id', 'company_id', 'permission_starts_at', 'permission_ends_at', 'invitation_pending'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -21,7 +21,8 @@ class User extends Authenticatable
 
     public function canAccessNow(): bool
     {
-        return ($this->permission_starts_at === null || now()->greaterThanOrEqualTo($this->permission_starts_at))
+        return ! $this->invitation_pending
+            && ($this->permission_starts_at === null || now()->greaterThanOrEqualTo($this->permission_starts_at))
             && ($this->permission_ends_at === null || now()->lessThanOrEqualTo($this->permission_ends_at));
     }
 
@@ -55,6 +56,7 @@ class User extends Authenticatable
             'company_id' => 'integer',
             'permission_starts_at' => 'datetime',
             'permission_ends_at' => 'datetime',
+            'invitation_pending' => 'boolean',
         ];
     }
 }

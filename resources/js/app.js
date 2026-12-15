@@ -92,6 +92,8 @@ if (profileWrap && profileToggle && profileMenu) {
 const initializeModalTrigger = (trigger) => {
     trigger.addEventListener('click', () => {
         const dialog = document.getElementById(trigger.dataset.openModal);
+        const parentDialog = trigger.closest('dialog');
+        if (parentDialog && parentDialog !== dialog) parentDialog.close();
         dialog?.showModal();
         dialog?.dispatchEvent(new Event('clip-modal-open'));
     });

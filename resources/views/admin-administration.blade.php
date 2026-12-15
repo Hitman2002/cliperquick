@@ -9,10 +9,10 @@
             </div>
 
             <div class="flex flex-wrap gap-3 lg:shrink-0 lg:justify-end" aria-label="Administration opcije">
-                <button type="button" disabled title="Uskoro" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#c8ff45]/40 bg-[#c8ff45]/10 px-4 text-sm font-semibold text-[#d5ff62]">
+                <a href="{{ route('admin.administration.export') }}" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#c8ff45]/40 bg-[#c8ff45]/10 px-4 text-sm font-semibold text-[#d5ff62] transition hover:bg-[#c8ff45]/20 focus-visible:outline-2 focus-visible:outline-[#c8ff45]">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-4" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3"/></svg>
                     Export to PDF
-                </button>
+                </a>
                 <button type="button" data-open-modal="admin-new-company-modal" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#5a466e] bg-[#241a31] px-4 text-sm font-semibold text-[#e6deef] shadow-[0_4px_14px_rgba(0,0,0,0.2)] transition hover:border-[#c8ff45] hover:text-[#d5ff62] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c8ff45]">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-4" aria-hidden="true"><path d="M4 21V7l8-4 8 4v14M2 21h20M8 9h2m4 0h2M8 13h2m4 0h2M9 21v-4h6v4"/></svg>
                     New company
@@ -47,7 +47,7 @@
                             <td class="px-4 py-3 text-[#d6cde0]">{{ $user->email }}</td>
                             <td class="px-4 py-3 text-[#d6cde0]">{{ $user->roleLabel() }}</td>
                             <td class="px-4 py-3">
-                                <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold {{ $isActive ? 'bg-[#c8ff45]/15 text-[#d5ff62]' : 'bg-white/10 text-[#bcb4ca]' }}">{{ $isActive ? 'Aktivan' : 'Neaktivan' }}</span>
+                                <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold {{ $isActive ? 'bg-[#c8ff45]/15 text-[#d5ff62]' : 'bg-white/10 text-[#bcb4ca]' }}">{{ $user->invitation_pending ? 'Pozvan' : ($isActive ? 'Aktivan' : 'Neaktivan') }}</span>
                             </td>
                             <td class="px-4 py-3">
                                 <div class="flex justify-end gap-2">
@@ -170,7 +170,7 @@
         </div>
     </dialog>
 
-    <dialog id="admin-new-company-modal" aria-labelledby="admin-new-company-heading" aria-describedby="admin-new-company-description" class="m-auto max-h-[92vh] w-[min(94vw,500px)] max-w-none overflow-y-auto rounded-2xl border border-[#5a466e] bg-[#120d1c] p-0 text-white shadow-[0_28px_90px_rgba(0,0,0,0.75)] backdrop:bg-[#05030b]/80">
+    <dialog id="admin-new-company-modal" @if(old('_admin_form') === 'company' && $errors->any()) data-auto-open @endif aria-labelledby="admin-new-company-heading" aria-describedby="admin-new-company-description" class="m-auto max-h-[92vh] w-[min(94vw,500px)] max-w-none overflow-y-auto rounded-2xl border border-[#5a466e] bg-[#120d1c] p-0 text-white shadow-[0_28px_90px_rgba(0,0,0,0.75)] backdrop:bg-[#05030b]/80">
         <div class="flex items-start justify-between gap-4 border-b border-[#4d3d63] px-5 py-5 sm:px-6">
             <div>
                 <h2 id="admin-new-company-heading" class="text-xl font-bold">New company</h2>
@@ -181,22 +181,29 @@
             </button>
         </div>
 
+        <form method="POST" action="{{ route('admin.companies.store') }}">
+            @csrf
+            <input type="hidden" name="_admin_form" value="company">
         <div class="grid gap-5 px-5 py-6 sm:px-6">
+            @if(old('_admin_form') === 'company' && $errors->any())
+                <p role="alert" class="rounded-xl border border-rose-400/40 bg-rose-400/10 px-4 py-3 text-sm text-rose-200">{{ $errors->first() }}</p>
+            @endif
             <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Company name
-                <input type="text" autocomplete="organization" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+                <input name="name" type="text" required maxlength="255" value="{{ old('_admin_form') === 'company' ? old('name') : '' }}" autocomplete="organization" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
             </label>
             <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Max users
-                <input type="number" min="1" inputmode="numeric" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+                <input name="max_users" type="number" required min="1" value="{{ old('_admin_form') === 'company' ? old('max_users') : '' }}" inputmode="numeric" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
             </label>
         </div>
 
         <div class="flex flex-wrap justify-end gap-3 border-t border-[#4d3d63] px-5 py-4 sm:px-6">
             <button type="button" data-close-modal class="min-h-11 rounded-xl border border-[#5a466e] bg-[#241a31] px-4 text-sm font-semibold text-[#e6deef] transition hover:border-[#c8ff45] hover:text-[#d5ff62] focus-visible:outline-2 focus-visible:outline-[#c8ff45]">Cancel</button>
-            <button type="button" disabled title="Uskoro" class="min-h-11 rounded-xl bg-[#d5ff62] px-5 text-sm font-bold text-[#171321] shadow-[0_6px_22px_rgba(213,255,98,0.16)]">Create company</button>
+            <button type="submit" class="min-h-11 rounded-xl bg-[#d5ff62] px-5 text-sm font-bold text-[#171321] shadow-[0_6px_22px_rgba(213,255,98,0.16)]">Create company</button>
         </div>
+        </form>
     </dialog>
 
-    <dialog id="admin-create-user-modal" aria-labelledby="admin-create-user-heading" aria-describedby="admin-create-user-description" class="m-auto max-h-[92vh] w-[min(94vw,920px)] max-w-none overflow-y-auto rounded-2xl border border-[#5a466e] bg-[#120d1c] p-0 text-white shadow-[0_28px_90px_rgba(0,0,0,0.75)] backdrop:bg-[#05030b]/80">
+    <dialog id="admin-create-user-modal" @if(old('_admin_form') === 'create' && $errors->any()) data-auto-open @endif aria-labelledby="admin-create-user-heading" aria-describedby="admin-create-user-description" class="m-auto max-h-[92vh] w-[min(94vw,920px)] max-w-none overflow-y-auto rounded-2xl border border-[#5a466e] bg-[#120d1c] p-0 text-white shadow-[0_28px_90px_rgba(0,0,0,0.75)] backdrop:bg-[#05030b]/80">
         <div class="flex items-start justify-between gap-4 border-b border-[#4d3d63] px-5 py-5 sm:px-7">
             <div>
                 <h2 id="admin-create-user-heading" class="text-xl font-bold">New user</h2>
@@ -207,42 +214,55 @@
             </button>
         </div>
 
+        <form method="POST" action="{{ route('admin.users.store') }}">
+            @csrf
+            <input type="hidden" name="_admin_form" value="create">
         <div class="grid gap-5 p-5 sm:grid-cols-2 sm:p-7">
+            @if(old('_admin_form') === 'create' && $errors->any())
+                <p role="alert" class="rounded-xl border border-rose-400/40 bg-rose-400/10 px-4 py-3 text-sm text-rose-200 sm:col-span-2">{{ $errors->first() }}</p>
+            @endif
             <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Name
-                <input type="text" autocomplete="given-name" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+                <input name="first_name" type="text" required maxlength="255" value="{{ old('_admin_form') === 'create' ? old('first_name') : '' }}" autocomplete="given-name" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
             </label>
             <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Lastname
-                <input type="text" autocomplete="family-name" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+                <input name="last_name" type="text" maxlength="255" value="{{ old('_admin_form') === 'create' ? old('last_name') : '' }}" autocomplete="family-name" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
             </label>
             <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Email
-                <input type="email" autocomplete="email" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+                <input name="email" type="email" required value="{{ old('_admin_form') === 'create' ? old('email') : '' }}" autocomplete="email" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
             </label>
             <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Password
-                <input type="password" autocomplete="new-password" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+                <input name="password" type="password" required minlength="8" autocomplete="new-password" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
             </label>
             <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Company
-                <select disabled class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-[#bcb4ca]">
-                    <option>Kompanije još nisu dostupne</option>
+                <select name="company_id" required class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+                    <option value="">Izaberite kompaniju</option>
+                    @foreach ($companies as $company)
+                        <option value="{{ $company->id }}" @selected(old('_admin_form') === 'create' && (int) old('company_id') === $company->id)>{{ $company->name }}</option>
+                    @endforeach
                 </select>
             </label>
             <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Role
-                <select class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
-                    <option value="operator">Operator</option>
-                    <option value="live_manager">Live Manager</option>
-                    <option value="stream_operator">Operator prenosa</option>
-                    <option value="admin">Administrator</option>
+                <select name="role" required class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+                    @foreach (['operator' => 'Operator', 'live_manager' => 'Live Manager', 'stream_operator' => 'Operator prenosa', 'admin' => 'Administrator'] as $role => $label)
+                        <option value="{{ $role }}" @selected((old('_admin_form') === 'create' ? old('role', 'operator') : 'operator') === $role)>{{ $label }}</option>
+                    @endforeach
                 </select>
             </label>
             <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Permission start
-                <input type="datetime-local" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white scheme-dark outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+                <input name="permission_starts_at" type="datetime-local" value="{{ old('_admin_form') === 'create' ? old('permission_starts_at') : '' }}" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white scheme-dark outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
             </label>
             <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Permission end
-                <input type="datetime-local" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white scheme-dark outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+                <input name="permission_ends_at" type="datetime-local" value="{{ old('_admin_form') === 'create' ? old('permission_ends_at') : '' }}" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white scheme-dark outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
             </label>
         </div>
+        <div class="flex justify-end gap-3 border-t border-[#4d3d63] px-5 py-4 sm:px-7">
+            <button type="button" data-close-modal class="min-h-11 rounded-xl border border-[#5a466e] bg-[#241a31] px-4 text-sm font-semibold text-[#e6deef]">Cancel</button>
+            <button type="submit" class="min-h-11 rounded-xl bg-[#d5ff62] px-5 text-sm font-bold text-[#171321]">Create user</button>
+        </div>
+        </form>
     </dialog>
 
-    <dialog id="admin-send-invite-modal" aria-labelledby="admin-send-invite-heading" aria-describedby="admin-send-invite-description" class="m-auto max-h-[92vh] w-[min(94vw,920px)] max-w-none overflow-y-auto rounded-2xl border border-[#5a466e] bg-[#120d1c] p-0 text-white shadow-[0_28px_90px_rgba(0,0,0,0.75)] backdrop:bg-[#05030b]/80">
+    <dialog id="admin-send-invite-modal" @if(old('_admin_form') === 'invite' && $errors->any()) data-auto-open @endif aria-labelledby="admin-send-invite-heading" aria-describedby="admin-send-invite-description" class="m-auto max-h-[92vh] w-[min(94vw,920px)] max-w-none overflow-y-auto rounded-2xl border border-[#5a466e] bg-[#120d1c] p-0 text-white shadow-[0_28px_90px_rgba(0,0,0,0.75)] backdrop:bg-[#05030b]/80">
         <div class="flex items-start justify-between gap-4 border-b border-[#4d3d63] px-5 py-5 sm:px-7">
             <div>
                 <h2 id="admin-send-invite-heading" class="text-xl font-bold">New user</h2>
@@ -253,30 +273,43 @@
             </button>
         </div>
 
+        <form method="POST" action="{{ route('admin.users.invite') }}">
+            @csrf
+            <input type="hidden" name="_admin_form" value="invite">
         <div class="grid gap-5 p-5 sm:grid-cols-2 sm:p-7">
+            @if(old('_admin_form') === 'invite' && $errors->any())
+                <p role="alert" class="rounded-xl border border-rose-400/40 bg-rose-400/10 px-4 py-3 text-sm text-rose-200 sm:col-span-2">{{ $errors->first() }}</p>
+            @endif
             <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Email
-                <input type="email" autocomplete="email" placeholder="ime@primer.com" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none placeholder:text-[#8f829e] focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+                <input name="email" type="email" required value="{{ old('_admin_form') === 'invite' ? old('email') : '' }}" autocomplete="email" placeholder="ime@primer.com" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none placeholder:text-[#8f829e] focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
             </label>
             <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Company
-                <select disabled class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-[#bcb4ca]">
-                    <option>Kompanije još nisu dostupne</option>
+                <select name="company_id" required class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+                    <option value="">Izaberite kompaniju</option>
+                    @foreach ($companies as $company)
+                        <option value="{{ $company->id }}" @selected(old('_admin_form') === 'invite' && (int) old('company_id') === $company->id)>{{ $company->name }}</option>
+                    @endforeach
                 </select>
             </label>
             <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Role
-                <select class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
-                    <option value="operator">Operator</option>
-                    <option value="live_manager">Live Manager</option>
-                    <option value="stream_operator">Operator prenosa</option>
-                    <option value="admin">Administrator</option>
+                <select name="role" required class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+                    @foreach (['operator' => 'Operator', 'live_manager' => 'Live Manager', 'stream_operator' => 'Operator prenosa', 'admin' => 'Administrator'] as $role => $label)
+                        <option value="{{ $role }}" @selected((old('_admin_form') === 'invite' ? old('role', 'operator') : 'operator') === $role)>{{ $label }}</option>
+                    @endforeach
                 </select>
             </label>
             <div class="hidden sm:block"></div>
             <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Permission start
-                <input type="datetime-local" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white scheme-dark outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+                <input name="permission_starts_at" type="datetime-local" value="{{ old('_admin_form') === 'invite' ? old('permission_starts_at') : '' }}" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white scheme-dark outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
             </label>
             <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Permission end
-                <input type="datetime-local" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white scheme-dark outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+                <input name="permission_ends_at" type="datetime-local" value="{{ old('_admin_form') === 'invite' ? old('permission_ends_at') : '' }}" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white scheme-dark outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
             </label>
         </div>
+        <div class="flex justify-end gap-3 border-t border-[#4d3d63] px-5 py-4 sm:px-7">
+            <button type="button" data-close-modal class="min-h-11 rounded-xl border border-[#5a466e] bg-[#241a31] px-4 text-sm font-semibold text-[#e6deef]">Cancel</button>
+            <button type="submit" class="min-h-11 rounded-xl bg-[#d5ff62] px-5 text-sm font-bold text-[#171321]">Send invite</button>
+        </div>
+        </form>
     </dialog>
 @endsection

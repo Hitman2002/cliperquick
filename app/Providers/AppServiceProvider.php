@@ -2,7 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use App\Services\SportsDataClient;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -24,6 +27,24 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        ResetPassword::toMailUsing(function (User $user, string $token): MailMessage {
+            $url = route('password.reset', ['token' => $token, 'email' => $user->email]);
+            $expiresInMinutes = config('auth.passwords.'.config('auth.defaults.passwords').'.expire');
+
+            if ($user->invitation_pending) {
+                return (new MailMessage)
+                    ->subject('Pozivnica za CliperQuick')
+                    ->greeting('Pozvani ste u CliperQuick')
+                    ->line('Kreiran vam je nalog. Postavite lozinku da biste mogli da se prijavite.')
+                    ->action('Postavite lozinku', $url)
+                    ->line('Link važi '.$expiresInMinutes.' minuta.');
+            }
+
+            return (new MailMessage)
+                ->subject('Promena lozinke za CliperQuick')
+                ->line('Zatražena je promena lozinke za vaš nalog.')
+                ->action('Promenite lozinku', $url)
+                ->line('Link važi '.$expiresInMinutes.' minuta.');
+        });
     }
 }

@@ -26,7 +26,8 @@ class PasswordResetController extends Controller
 
         Password::sendResetLink($credentials);
 
-        return back()->with('status', 'Ako nalog sa tom email adresom postoji, poslat je link za promenu lozinke.');
+        return redirect()->route('password.request')
+            ->with('status', 'Ako nalog sa tom email adresom postoji, poslat je link za promenu lozinke.');
     }
 
     public function resetForm(Request $request, string $token): View
@@ -46,7 +47,7 @@ class PasswordResetController extends Controller
         ]);
 
         $status = Password::reset($credentials, function (User $user, string $password): void {
-            $user->forceFill(['password' => Hash::make($password)])
+            $user->forceFill(['password' => Hash::make($password), 'invitation_pending' => false])
                 ->setRememberToken(Str::random(60));
             $user->save();
 

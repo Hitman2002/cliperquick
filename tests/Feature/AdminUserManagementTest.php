@@ -16,7 +16,7 @@ class AdminUserManagementTest extends TestCase
     public function test_admin_can_edit_all_account_fields(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $user = User::factory()->create(['role' => 'operator']);
+        $user = User::factory()->create(['role' => 'operator', 'invitation_pending' => true]);
         $company = Company::factory()->create(['max_users' => 5]);
 
         $this->actingAs($admin)->patch(route('admin.users.update', $user), [
@@ -37,6 +37,7 @@ class AdminUserManagementTest extends TestCase
         $this->assertSame('2026-12-15 09:00:00', $user->permission_starts_at->format('Y-m-d H:i:s'));
         $this->assertSame('2026-12-16 09:00:00', $user->permission_ends_at->format('Y-m-d H:i:s'));
         $this->assertTrue(Hash::check('new-password-123', $user->password));
+        $this->assertFalse($user->invitation_pending);
     }
 
     public function test_admin_cannot_exceed_company_limit_or_set_reversed_access_dates(): void
