@@ -13,7 +13,7 @@ Poslednje ažuriranje: 17.12.2026. Radna grana: `media-engine-integration-prep`.
 | 4. Proxy player | Razvojni modul i Node test potvrđeni | Priključiti kada backend dobije potvrđene proxy URL-ove i autorizaciju | Seek po UTC i povratak na Live testirani; originalni URL nije u modulu |
 | 5. Original DVR adapter | Lokalni prototip potvrđen; daljinski adapter čeka URL/auth ugovor | Dodati siguran remote fetch uz ograničenja kada Q1/Q3/Q6 budu jasni | Lokalni snapshot samo potrebnih završenih segmenata; odbija nebezbedan i nedovršen opseg |
 | 6. Eksport i preciznost | Sintetički testovi potvrđeni | Izmeriti stvarni upareni uzorak i A/V sync pre prihvatanja tolerancije | 25/30/50/59,94 FPS, dve originalne audio trake, različit GOP i diskontinuitet u manifestu |
-| 7. Predaja | Nije početo | Kompletan scenario A→B, negativni testovi i draft PR | Rezultati, screenshotovi, commit SHA i otvorena pitanja u draft PR-u |
+| 7. Predaja | Draft PR otvoren, završna integracija nije potvrđena | Stvarni A→B scenario, remote adapter, negativni reconnect test i dokazi iz playera | Rezultati i Q1–Q8 u [draft PR #1](https://github.com/Hitman2002/cliperquick/pull/1); bez merge-a |
 
 ## Potvrđeno i još nepotvrđeno
 
@@ -75,6 +75,7 @@ Za zajednički ugovor tražiti racionalni FPS, stabilan UTC anchor za oba DVR iz
 | 17.12.2026. · F4 | Dodat izolovani proxy player modul sa izborom Live/DVR, UTC seek u dostupnom opsegu i povratkom na Live; Node: 2 testa. Editor sada može da koristi prosleđeni FPS umesto fiksnih 1/50 s; bez metadata zadržava dosadašnji korak. Nema operatorske rute koja aktivira novi modul. | Sintetički video parovi, stvarna preciznost i export iz originala. |
 | 17.12.2026. · F5 | Lokalni exporter validira segmente, odbija nebezbedan/nedovršen opseg i pravi privremeni VOD snapshot samo potrebnih završenih TS segmenata. Aktivni manifest bez `ENDLIST` direktno zadržava FFmpeg u čekanju, što testni snapshot rešava. Remote adapter ostaje otvoren do Q1/Q3/Q6. | Ugovor za siguran pristup originalnim segmentima. |
 | 17.12.2026. · F6 | Sintetički parovi na 25/30/50/59,94 FPS, različiti GOP, dve originalne audio trake, UTC/PDT i oznaka diskontinuiteta. Prvi/poslednji kadar izmeren u tabeli; fokusirani PHPUnit: 11 testova, 88 tvrdnji; Node: 2 testa. Dodate razvojne fabrike i samostalni seeder. Stvarni PTS reset i A/V drift nisu provereni. | Stvarni upareni signal, auth/URL ugovor i integracija adaptera. |
+| 17.12.2026. · F7 | Razvojni commit `df4ef9d` je pushovan; otvoren [draft PR #1](https://github.com/Hitman2002/cliperquick/pull/1). Bez merge-a, deployment-a i preusmeravanja operatora. | Nastaviti po Q1/Q3/Q6 i uraditi stvarni A→B scenario. |
 
 ## Šablon za naredni upis
 
