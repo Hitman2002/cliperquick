@@ -95,6 +95,20 @@ class MediaEngineProxyOriginalExportTest extends TestCase
             $originalKeyframes = $this->keyframeTimes($original.'/index.m3u8');
             $proxyKeyframes = $this->keyframeTimes($proxy.'/index.m3u8');
             $this->assertGreaterThan(0.5, abs($originalKeyframes[1] - $proxyKeyframes[1]));
+
+            $exactOutput = $root.'/frame-indexed-clip.mp4';
+            $firstFrame = (int) ceil(1.24 * $fps);
+            $endFrame = (int) ceil(3.24 * $fps);
+            $filter = "[0:v:0]trim=start_frame={$firstFrame}:end_frame={$endFrame},setpts=PTS-STARTPTS[v];"
+                .'[0:a:0]atrim=start_sample=59520:end_sample=155520,asetpts=PTS-STARTPTS[a0];'
+                .'[0:a:1]atrim=start_sample=59520:end_sample=155520,asetpts=PTS-STARTPTS[a1]';
+            $this->runProcess(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-i', $original.'/index.m3u8',
+                '-filter_complex', $filter, '-map', '[v]', '-map', '[a0]', '-map', '[a1]',
+                '-c:v', 'libx264', '-preset', 'ultrafast', '-qp', '0', '-pix_fmt', 'yuv420p',
+                '-c:a', 'aac', '-b:a', '128k', '-y', $exactOutput]);
+            $exactFrames = $this->frameHashes($exactOutput);
+            $this->assertSame($firstFrame, array_search($exactFrames[0], $sourceFrames, true));
+            $this->assertSame($endFrame - 1, array_search($exactFrames[array_key_last($exactFrames)], $sourceFrames, true));
         } finally {
             File::deleteDirectory($root);
         }

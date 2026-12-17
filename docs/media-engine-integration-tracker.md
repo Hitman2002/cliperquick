@@ -6,14 +6,14 @@ Poslednje ažuriranje: 17.12.2026. Radna grana: `media-engine-integration-prep`.
 
 | Faza | Status | Sledeći konkretan korak | Kriterijum završetka |
 | --- | --- | --- | --- |
-| 0. Inventar Clipper-a | Delimično završeno | Pribaviti upareni stvarni proxy/original uzorak iste sesije | Izmeren jedan lokalni proxy segment i sintetički parovi; stvarni upareni uzorak nije dostupan lokalno |
+| 0. Inventar Clipper-a | Stvarni upareni uzorak izmeren read-only | Proveriti drugi par sa više audio traka i prekidom signala | Jedna arhivirana sesija od 1.800 segmenata, početak/sredina/kraj bez produkcionih izmena |
 | 1. Zajednički ugovor | Čeka Media Engine tim | Usaglasiti četiri logička izvora, identitet sesije, vremenske oznake i autentikaciju | Odobrena verzija ugovora sa primerima aktivnog i završenog DVR-a |
 | 2. Izolovan PHP klijent | Mock i DI potvrđeni u kodu i testu | Pravi REST adapter tek posle potvrđenog ugovora | Idempotency replay, 202/accepted i nedostupnost testirani; produkcioni tok nije preusmeren |
 | 3. Veza događaj–kanal–sesija | Potvrđeno u razvojnom kodu i SQLite testu | Dopuniti stanja sesije kada API ugovor bude poznat | Migracija i 3 testa potvrđuju zabranu dvostruke rezervacije i očuvanje stare sesije |
-| 4. Proxy player | Razvojni modul i Node test potvrđeni | Priključiti kada backend dobije potvrđene proxy URL-ove i autorizaciju | Seek po UTC i povratak na Live testirani; originalni URL nije u modulu |
+| 4. Proxy player | Browser test sa rastućim HLS potvrđen | Priključiti tek uz potvrđene proxy URL-ove i autorizaciju | Chrome/HLS.js: UTC seek starog dela tokom snimanja, playback preko PTS reset-a i povratak na Live; screenshots ispod |
 | 5. Original DVR adapter | Lokalni prototip potvrđen; daljinski adapter čeka URL/auth ugovor | Dodati siguran remote fetch uz ograničenja kada Q1/Q3/Q6 budu jasni | Lokalni snapshot samo potrebnih završenih segmenata; odbija nebezbedan i nedovršen opseg |
-| 6. Eksport i preciznost | Sintetički testovi potvrđeni | Izmeriti stvarni upareni uzorak i A/V sync pre prihvatanja tolerancije | 25/30/50/59,94 FPS, dve originalne audio trake, različit GOP i diskontinuitet u manifestu |
-| 7. Predaja | Draft PR otvoren, završna integracija nije potvrđena | Stvarni A→B scenario, remote adapter, negativni reconnect test i dokazi iz playera | Rezultati i Q1–Q8 u [draft PR #1](https://github.com/Hitman2002/cliperquick/pull/1); bez merge-a |
+| 6. Eksport i preciznost | Sintetički 0/0 test potvrđen, stvarni video izmeren | Potvrditi A/V sync i toleranciju na stvarnom paru sa dve audio trake | 25/30/50/59,94 FPS, dve originalne audio trake, različit GOP i stvarni PTS reset |
+| 7. Predaja | Draft PR otvoren, završna integracija nije potvrđena | Remote adapter posle dogovora URL/auth; proveriti izolovani CI | Rezultati i Q1–Q8 u [draft PR #1](https://github.com/Hitman2002/cliperquick/pull/1); bez merge-a |
 
 ## Potvrđeno i još nepotvrđeno
 
@@ -22,7 +22,20 @@ Poslednje ažuriranje: 17.12.2026. Radna grana: `media-engine-integration-prep`.
 - **Potvrđeno u Clipper kodu:** editor korak nazvan pomeranje za kadar iznosi fiksnih 1/50 s. To nije dokaz preciznosti jednog kadra na izvoru od 25, 30 ili 59,94 FPS.
 - **Potvrđeno u pregledanoj Media Engine grani `feature/local-media-pipeline`:** [predlog API ugovora](https://github.com/Hitman2002/kliper-media-engine/blob/feature/local-media-pipeline/docs/api-contract.md) je označen kao neimplementiran; lokalni media pipeline daje HLS preview, ali ne DVR sesiju. Ovaj nalaz ne opisuje nužno druge ili novije grane Media Engine-a.
 - **Izmereno na jednom lokalnom proxy segmentu:** 1280×720, H.264, 25 FPS, jedan AAC audio stream; ukupni bitrate TS segmenta oko 2,82 Mb/s, audio oko 134 kb/s. Ovo nije uparen proxy/original uzorak i ne dokazuje opšti profil kanala.
-- **Nije izmereno na stvarnom uparenom signalu:** originalna rezolucija/bitrate, proxy/original PTS drift, A/V sinhronizacija, ponašanje kroz stvarni reconnect i zahtevana tolerancija finalnog reza.
+- **Izmereno na stvarnom uparenom arhiviranom uzorku (read-only na serveru):** ista sesija, 1.800 segmenata i isti `MEDIA-SEQUENCE`; proxy je H.264 1280×720/50 FPS, oko 3,7–3,9 Mb/s, original H.264 1920×1080/50 FPS, oko 20,8–21,4 Mb/s. Oba imaju po jednu AAC traku, oko 255–261 kb/s. Stvarni drugi audio stream u ovom paru ne postoji.
+- **Nije izmereno na stvarnom uparenom signalu:** A/V sinhronizacija sa dve audio trake, ponašanje kroz reconnect i preciznost finalnog reza na stvarnom materijalu.
+
+### Stvarni arhivirani par: vremensko poravnanje
+
+Uzorak je pregledan samo čitanjem manifestâ i po tri kratka segmenta na početku, sredini i kraju; mediji nisu kopirani sa produkcionog servera. UTC razlika `PROGRAM-DATE-TIME` proxy − original je stalno +205 ms. Po hash vrednosti istih AAC paketa, proxy PTS − original PTS je +60 ms u sva tri dela (80/80/75 uparenih paketa). Početni PTS segmenta nije pouzdan za ovu razliku jer prvi prisutni audio paket nije isti u oba segmenta.
+
+| Položaj u sesiji | Razlika PDT proxy − original | Razlika PTS istih audio paketa | Nađeni parovi |
+| --- | --- | --- | --- |
+| Početak | +205 ms | +60 ms | 80 |
+| Sredina, oko 30 min | +205 ms | +60 ms | 80 |
+| Kraj, oko 60 min | +205 ms | +60 ms | 75 |
+
+Odstupanje između ta dva sata je 145 ms i mora se objasniti u zajedničkom ugovoru. U ovom paru nije bilo oznaka diskontinuiteta. Poravnanje audio paketa nije dokaz sinhronizacije slike i zvuka pri reprodukciji; to će biti poseban test. Podaci o sesiji i sadržaju ostaju anonimizovani.
 
 ### Sintetički proxy → original test
 
@@ -35,11 +48,48 @@ Izvor: 6 s HLS, original 320×180 H.264 + 2 AAC trake, proxy 160×90 H.264 + 1 A
 | 50 | 62 → 61 | 161 → 161 | −1 / 0 kadar |
 | 60000/1001 (59,94) | 75 → 74 | 194 → 193 | −1 / −1 kadar |
 
-Ovo meri prototip lokalnog eksporta, ne garantovanu preciznost Media Engine-a. Sintetički diskontinuitet je oznaka u manifestu; stvarni PTS reset/reconnect nije simuliran. `archive()` poravnava samo kraj preko prvog audio streama, dok `archiveInterval()` direktno seče originalni UTC opseg i koristi stream copy; ove dve putanje nisu ekvivalentne. Fiksni korak 1/50 s u editoru sada se menja samo kada razvojni izvor dostavi FPS; browser seek i dalje ne garantuje kadar bez verifikovanog vremenskog mapiranja.
+Uzrok odstupanja je vremenski `-ss`/`-t` nad HLS PTS-om: dekoder može uključiti kadar neposredno pre zadate oznake. U dodatnom razvojnom testu `trim=start_frame:end_frame` nad dekodiranim originalnim kadrovima i `atrim` nad obe audio trake daje **0/0** na sva četiri sintetička CFR para. Ovaj filter još nije uključen u servis: zahteva pouzdan broj kadrova/FPS i audio sample rate kroz prekide, a rekodira audio umesto da kopira pakete.
+
+Ovo meri prototip lokalnog eksporta, ne garantovanu preciznost Media Engine-a. U ovom kratkom testu diskontinuitet je samo oznaka u manifestu; zaseban duži test ispod sadrži stvarni PTS reset. `archive()` poravnava samo kraj preko prvog audio streama, dok `archiveInterval()` direktno seče originalni UTC opseg i koristi stream copy; ove dve putanje nisu ekvivalentne. Fiksni korak 1/50 s u editoru sada se menja samo kada razvojni izvor dostavi FPS; browser seek i dalje ne garantuje kadar bez verifikovanog vremenskog mapiranja.
 
 Razvojni exporter lossless kodira samo finalni klip iz originalnih kadrova, kopira sve originalne audio trake i ograničava zahtev na 120 s, 128 segmenata i 2 GiB ulaznih segmenata. Nije povezan sa produkcionim editorom ni sa daljinskim Media Engine skladištem. Za daljinski adapter još treba potvrđen način autentikacije, opseg ovlašćenih hostova, trajanje URL-a i status zatvorenih segmenata.
 
 Za zajednički ugovor tražiti racionalni FPS, stabilan UTC anchor za oba DVR izvora, eksplicitno mapiranje UTC/PTS preko diskontinuiteta, identitete svih audio traka, potvrdu da je segment zatvoren i dostupan, te odvojene autorizovane URL-ove za browser proxy i backend original. Q1–Q8 ostaju otvorena.
+
+### Duži signal i browser provera
+
+Razvojni generator pravi 140 s HLS sa vidljivim brojem kadra/timecode-om, originalom 640×360/50 FPS i dve AAC trake, proxy-jem 320×180/50 FPS i jednom AAC trakom. Dva nezavisna 70 s izvora simuliraju reconnect: poslednji video PTS pre prekida ide do 71,42 s, a prvi posle prekida ponovo počinje od 1,44 s (i original i proxy). Oba manifesta imaju kontinualni UTC/PDT i stvarni PTS reset. Test izvoza 65–75 s prolazi preko granice, čuva obe originalne audio trake i daje oko 500 kadrova/10 s. SQLite test potvrđuje utakmicu A → oslobađanje kanala → utakmicu B uz dostupnu staru sesiju.
+
+U eksportu obe originalne audio trake počinju najviše 50 ms od video početka i završavaju najviše 100 ms od njegovog kraja. Ovo je provera vremenskih oznaka i trajanja, ne perceptivni A/V test stvarne utakmice. Lokalni HTTP fixture služi rastuće proxy/original HLS manifestne i TS segmente; dva testa potvrđuju rast, dostupnost segmenta i odbijanje pokušaja izlaska iz fixture direktorijuma. Njegove `/fixture` putanje su isključivo testni protokol, ne predlog konačnih Media Engine ruta.
+
+Browser test je koristio localhost HTTP fixture sa aktivnim manifestom bez `ENDLIST`. U Chrome-u je izvorno HLS grananje prikazivalo video, ali `seekable` i PDT nisu bili dostupni, pa UTC seek nije radio. Razvojni proxy modul zato eksplicitno koristi HLS.js; produkcioni player ostaje nepromenjen. Posle izmene potvrđeni su rast seekable opsega, seek sa oko 90 s na raniji deo oko 10 s dok snimanje traje, playback kroz reset na 70 s i povratak na Proxy Live. Browser nije dobio originalni URL.
+
+### Eksport benchmark (lokalni sintetički signal)
+
+Jedno merenje po dužini, Windows/PHP 8.3/FFmpeg 9.0.2, original 640×360/50 FPS + dve AAC trake, trenutni lossless x264 `qp=0` profil. CPU je zbir PHP i FFmpeg procesa; 100% znači jedno puno jezgro. Privremeni disk je maksimum u direktorijumu za snapshot segmenata i ne uključuje konačni fajl.
+
+| Klip | Zidno vreme | CPU vreme / prosečna jezgra | Vrhunac CPU | RAM vrhunac | Izlaz | Privremeni disk |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 s | 1,40 s | 2,48 core-s / 1,77 | 643% | 107,7 MiB | 11,70 MiB | 2,16 MiB |
+| 30 s | 1,87 s | 5,59 core-s / 2,99 | 655% | 111,4 MiB | 35,41 MiB | 5,77 MiB |
+| 60 s | 3,00 s | 11,08 core-s / 3,69 | 692% | 110,7 MiB | 70,90 MiB | 11,17 MiB |
+| 120 s | 5,32 s | 22,69 core-s / 4,26 | 617% | 111,3 MiB | 141,71 MiB | 21,98 MiB |
+
+Ovo nije kapacitetni test za 1080p original, konkurentne operatore ili produkcionu mašinu. Lossless izlaz od oko 1,18 MiB/s nije automatski produkcioni profil; pre odluke uporediti kvalitet, toleranciju reza, CPU i skladištenje za stream copy, ciljano rekodiranje kratkog GOP-a i dogovoreni finalni profil.
+
+### Regresija i izolovani CI
+
+Fokusirani Media Engine testovi, postojeći `ClipArchiveCopyTest` i Node testovi prolaze. Širi skup postojećih testova (`ClipArchiveCopy`, `StreamcutHlsArchive`, `StreamcutContext`, `OperatorStreams`) završio je sa 22 testa i jednim padom: `StreamcutHlsArchiveTest::test_approval_can_export_mp4_from_saved_hls_segments` očekuje `data-hls-url` kontekstnu rutu, dok postojeći `_detail.blade.php` bira live-preview URL. Ni view ni ovaj test nisu menjani u ovoj celini; pad je evidentiran za posebno razrešenje. To nije dokaz da produkcioni izvoz ne radi.
+
+Predložen je izolovani `.github/workflows/media-engine-integration.yml`: radi na relevantnim putanjama draft PR-a i ručno, generiše jednokratni 140 s signal, pokreće PHP/Node/HTTP fixture testove i gradi assete. Ne koristi produkcionu bazu ni signal. CI rezultat za novi SHA čeka GitHub izvršavanje; ako GitHub runner ili repozitorijum ograniče workflow, potrebna je zasebna provera.
+
+![Aktivni Proxy DVR](media-engine-growing-dvr.jpg)
+
+![Seek na raniji deo tokom snimanja](media-engine-growing-seek.jpg)
+
+![Reprodukcija posle reconnect-a](media-engine-reconnect-playback.jpg)
+
+![Povratak na Proxy Live](media-engine-proxy-live.jpg)
 
 ## Odluke koje važe za razvoj
 
@@ -76,6 +126,10 @@ Za zajednički ugovor tražiti racionalni FPS, stabilan UTC anchor za oba DVR iz
 | 17.12.2026. · F5 | Lokalni exporter validira segmente, odbija nebezbedan/nedovršen opseg i pravi privremeni VOD snapshot samo potrebnih završenih TS segmenata. Aktivni manifest bez `ENDLIST` direktno zadržava FFmpeg u čekanju, što testni snapshot rešava. Remote adapter ostaje otvoren do Q1/Q3/Q6. | Ugovor za siguran pristup originalnim segmentima. |
 | 17.12.2026. · F6 | Sintetički parovi na 25/30/50/59,94 FPS, različiti GOP, dve originalne audio trake, UTC/PDT i oznaka diskontinuiteta. Prvi/poslednji kadar izmeren u tabeli; fokusirani PHPUnit: 11 testova, 88 tvrdnji; Node: 2 testa. Dodate razvojne fabrike i samostalni seeder. Stvarni PTS reset i A/V drift nisu provereni. | Stvarni upareni signal, auth/URL ugovor i integracija adaptera. |
 | 17.12.2026. · F7 | Razvojni commit `df4ef9d` je pushovan; otvoren [draft PR #1](https://github.com/Hitman2002/cliperquick/pull/1). Bez merge-a, deployment-a i preusmeravanja operatora. | Nastaviti po Q1/Q3/Q6 i uraditi stvarni A→B scenario. |
+| 17.12.2026. · validacija stvarnog para | Read-only pregled jedne arhivirane sesije: 1.800 segmenata, proxy 720p50 i original 1080p50, po jedan AAC; PDT razlika +205 ms, hash-upareni audio PTS +60 ms na početku/sredini/kraju. Nema kopiranja medija ni produkcionih izmena. | Duži sintetički signal sa stvarnim PTS resetom, dve audio trake i browser proverom. |
+| 17.12.2026. · reconnect i browser | Generisan 140 s signal sa vidljivim timecode-om i stvarnim PTS resetom. Reconnect export i A→B scenario: 3 PHP testa, 20 tvrdnji. Localhost HTTP fixture + Chrome/HLS.js: rast manifesta, raniji DVR seek, playback preko prekida, Proxy Live. Četiri screenshot-a u docs. | Benchmark, istraživanje jedne frejm razlike, regresija i izolovani CI. |
+| 17.12.2026. · preciznost i benchmark | Testni frame-indexed filter dao je 0/0 kadrova na 25/30/50/59,94 FPS; postojeći vremenski exporter ostaje nepromenjen. Izmereni 10/30/60/120 s lossless exporti i resursi su u tabeli. | Proveriti indeksni pristup na stvarnom VFR/reconnect signalu i usaglasiti finalni profil. |
+| 17.12.2026. · regresija i CI | Lokalni HTTP fixture testovi prolaze; evidentiran jedan pad u postojećem StreamcutHlsArchive testu. Dodat izolovani CI workflow za razvojne fixture i testove. | Sačekati CI rezultat za novi SHA i razrešiti postojeći view/test nesklad odvojeno. |
 
 ## Šablon za naredni upis
 

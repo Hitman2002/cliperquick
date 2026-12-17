@@ -19,12 +19,13 @@ export function createMediaEngineProxyPlayer(video, { liveUrl, dvrUrl, attach = 
         video.removeAttribute('src');
         video.load();
         mode = nextMode;
-        hls = await attach(video);
+        hls = await attach(video, () => {}, { preferHlsJs: true });
         return mode;
     };
 
     return {
         get mode() { return mode; },
+        currentUtc: () => mediaPlayingDate(video, hls),
         openLive: () => attachSource(liveUrl, 'live'),
         openDvr: () => attachSource(dvrUrl, 'dvr'),
         seekRecordedUtc(epochMilliseconds) {

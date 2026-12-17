@@ -1,0 +1,73 @@
+name: Media Engine integration
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/media-engine-integration.yml'
+      - 'app/Models/MediaEngine*.php'
+      - 'app/Services/MediaEngine/**'
+      - 'app/Providers/AppServiceProvider.php'
+      - 'config/media_engine.php'
+      - 'database/migrations/*media_engine*.php'
+      - 'database/factories/MediaEngine*.php'
+      - 'resources/js/hls-video.js'
+      - 'resources/js/media-engine-proxy-player.js'
+      - 'resources/js/event-editor.js'
+      - 'tests/Feature/MediaEngine*.php'
+      - 'tests/Unit/MediaEngine*.php'
+      - 'tests/Js/media-engine*.js'
+      - 'tests/*media_engine*.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: media-engine-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  synthetic-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ':memory:'
+      MEDIA_ENGINE_DRIVER: mock
+      MEDIA_ENGINE_LONG_FIXTURE: ${{ github.workspace }}/storage/app/media-engine-validation-ci
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite, sqlite3, gd
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install project and media test tools
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          npm ci
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - name: Build application assets for view regressions
+        run: npm run build
+      - name: Generate disposable PTS-reset fixture
+        run: python3 tests/generate_media_engine_signal.py storage/app/media-engine-validation-ci
+      - name: Media Engine PHP and archive regression tests
+        run: |
+          vendor/bin/phpunit tests/Unit/MediaEngineClientTest.php
+          vendor/bin/phpunit tests/Feature/MediaEngineReservationTest.php
+          vendor/bin/phpunit tests/Feature/MediaEngineProxyOriginalExportTest.php
+          vendor/bin/phpunit tests/Feature/MediaEngineLongSignalTest.php
+          vendor/bin/phpunit tests/Feature/ClipArchiveCopyTest.php
+      - name: Proxy player unit tests
+        run: node --test tests/Js/media-engine-proxy-player.test.js tests/Unit/clip-dvr-range.test.js
+      - name: HTTP fixture tests
+        run: python3 tests/test_media_engine_http_fixture.py
