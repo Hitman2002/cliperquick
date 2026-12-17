@@ -14,6 +14,7 @@ Poslednje ažuriranje: 17.12.2026. Radna grana: `media-engine-integration-prep`.
 | 5. Original DVR adapter | Lokalni prototip potvrđen; daljinski adapter čeka URL/auth ugovor | Dodati siguran remote fetch uz ograničenja kada Q1/Q3/Q6 budu jasni | Lokalni snapshot samo potrebnih završenih segmenata; odbija nebezbedan i nedovršen opseg |
 | 6. Eksport i preciznost | Sintetički 0/0 test potvrđen, stvarni video izmeren | Potvrditi A/V sync i toleranciju na stvarnom paru sa dve audio trake | 25/30/50/59,94 FPS, dve originalne audio trake, različit GOP i stvarni PTS reset |
 | 7. Predaja | Draft PR otvoren, završna integracija nije potvrđena | Remote adapter posle dogovora URL/auth; proveriti izolovani CI | Rezultati i Q1–Q8 u [draft PR #1](https://github.com/Hitman2002/cliperquick/pull/1); bez merge-a |
+| 8. Clipper-2C paket | Čeka lokalnu dostavu | Pregledati ZIP i 1.065 mapiranih kadrova tek kada paket bude dostupan | Validacija JSON vremenskih mapa i proxy/original kadrova prema Proxy handoff zadatku |
 
 ## Potvrđeno i još nepotvrđeno
 
@@ -81,6 +82,8 @@ Ovo nije kapacitetni test za 1080p original, konkurentne operatore ili produkcio
 
 Fokusirani Media Engine testovi, postojeći `ClipArchiveCopyTest` i Node testovi prolaze. Širi skup postojećih testova (`ClipArchiveCopy`, `StreamcutHlsArchive`, `StreamcutContext`, `OperatorStreams`) završio je sa 22 testa i jednim padom: `StreamcutHlsArchiveTest::test_approval_can_export_mp4_from_saved_hls_segments` očekuje `data-hls-url` kontekstnu rutu, dok postojeći `_detail.blade.php` bira live-preview URL. Ni view ni ovaj test nisu menjani u ovoj celini; pad je evidentiran za posebno razrešenje. To nije dokaz da produkcioni izvoz ne radi.
 
+**Odvojena regresiona provera, 17.12.2026:** `Clipper-2C.zip` nije pronađen lokalno; video validacija paketa nije pokretana. Čist, detached `origin/main` na `64a6c27` testiran je u zasebnom worktree-u, bez promene praćenih fajlova. Isti `StreamcutHlsArchiveTest` pada ranije: `User::factory()->create()` ne popunjava obavezni `users.company_id` (5 tvrdnji pre greške). Na razvojnoj PR grani fabrika popunjava to polje, pa test stiže do `data-hls-url` aserta i pada tamo. `StreamcutHlsArchiveTest.php` i `_detail.blade.php` su identični između `origin/main` i PR grane; nesklad u očekivanom i prikazanom URL-u postoji u oba izvora. **Isti konkretni URL pad nije izvršno potvrđen na neizmenjenom `origin/main`**, jer ga ranija fabrička greška blokira. Privremeni pokušaj da se testna fabrika lokalno prilagodi naišao je na nepostojeću `companies` tabelu na osnovnoj grani; pokušaj je uklonjen, baseline worktree je čist. Obe regresije rešavati odvojeno od Media Engine integracije.
+
 Izolovani `.github/workflows/media-engine-integration.yml` radi na relevantnim putanjama draft PR-a i ručno, generiše jednokratni 140 s signal, pokreće PHP/Node/HTTP fixture testove i gradi assete. Ne koristi produkcionu bazu ni signal. [Prvo GitHub izvršavanje za `e02494f`](https://github.com/Hitman2002/cliperquick/actions/runs/50110960767) prošlo je za 1 min 34 s. Naredne izmene trackera ponovo pokreću isti workflow.
 
 ![Aktivni Proxy DVR](media-engine-growing-dvr.jpg)
@@ -130,6 +133,7 @@ Izolovani `.github/workflows/media-engine-integration.yml` radi na relevantnim p
 | 17.12.2026. · reconnect i browser | Generisan 140 s signal sa vidljivim timecode-om i stvarnim PTS resetom. Reconnect export i A→B scenario: 3 PHP testa, 20 tvrdnji. Localhost HTTP fixture + Chrome/HLS.js: rast manifesta, raniji DVR seek, playback preko prekida, Proxy Live. Četiri screenshot-a u docs. | Benchmark, istraživanje jedne frejm razlike, regresija i izolovani CI. |
 | 17.12.2026. · preciznost i benchmark | Testni frame-indexed filter dao je 0/0 kadrova na 25/30/50/59,94 FPS; postojeći vremenski exporter ostaje nepromenjen. Izmereni 10/30/60/120 s lossless exporti i resursi su u tabeli. | Proveriti indeksni pristup na stvarnom VFR/reconnect signalu i usaglasiti finalni profil. |
 | 17.12.2026. · regresija i CI | Lokalni HTTP fixture testovi prolaze; evidentiran jedan pad u postojećem StreamcutHlsArchive testu. Izolovani GitHub CI za `e02494f` prošao je za 1 min 34 s. | Razrešiti postojeći view/test nesklad odvojeno; novi SHA ponovo proveriti kroz CI. |
+| 17.12.2026. · Clipper-2C i baseline | `Clipper-2C.zip` nije nađen lokalno; nijedan video test nije ponovljen. Čist `origin/main` (`64a6c27`) takođe ima crven StreamcutHlsArchive test, ali ranije na obaveznom `users.company_id`; identični test/view izvori nose i URL nesklad, koji na main nije dostignut. | Sačekati ZIP; regresione greške rešavati nezavisno; remote DVR adapter čeka zajednički API ugovor. |
 
 ## Šablon za naredni upis
 
