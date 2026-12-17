@@ -33,6 +33,41 @@ class OperatorStreamsTest extends TestCase
             ->assertSee('data-hls-url="'.$stream->url.'"', false);
     }
 
+    public function test_new_workspace_roles_can_add_streams(): void
+    {
+        foreach (['live_manager', 'stream_operator'] as $role) {
+            $user = User::factory()->create(['role' => $role]);
+
+            $this->actingAs($user)->post(route('operator.streams.store'), [
+                'name' => "{$role} stream",
+                'protocol' => 'hls',
+                'url' => 'https://example.test/live.m3u8',
+            ])->assertRedirect(route('operator.workspace', ['section' => 'streams']));
+
+            $this->assertDatabaseHas('streams', ['user_id' => $user->id, 'name' => "{$role} stream"]);
+        }
+    }
+
+    public function test_live_manager_sees_four_monitor_slots_with_only_own_playable_streams(): void
+    {
+        $liveManager = User::factory()->create(['role' => 'live_manager']);
+        $otherUser = User::factory()->create(['role' => 'operator']);
+
+        Stream::query()->create(['user_id' => $liveManager->id, 'name' => 'Glavni prenos', 'protocol' => 'hls', 'url' => 'https://example.test/live.m3u8']);
+        Stream::query()->create(['user_id' => $liveManager->id, 'name' => 'RTSP izvor', 'protocol' => 'rtsp', 'url' => 'rtsp://example.test/live']);
+        Stream::query()->create(['user_id' => $otherUser->id, 'name' => 'Tuđi prenos', 'protocol' => 'hls', 'url' => 'https://example.test/other.m3u8']);
+
+        $response = $this->actingAs($liveManager)->get('/operator/live-monitoring')
+            ->assertOk()
+            ->assertSee('data-monitor-url="https://example.test/live.m3u8"', false)
+            ->assertDontSee('rtsp://example.test/live')
+            ->assertDontSee('https://example.test/other.m3u8')
+            ->assertDontSee('data-monitor-source');
+
+        $this->assertSame(4, substr_count($response->getContent(), 'data-live-monitor-card'));
+        $this->assertSame(4, substr_count($response->getContent(), 'data-monitor-seek'));
+    }
+
     public function test_streams_are_visible_only_to_the_operator_who_added_them(): void
     {
         $owner = User::factory()->create(['role' => 'operator']);

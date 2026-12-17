@@ -71,6 +71,22 @@ class ClipTimelineBroadcastTest extends TestCase
             ->assertJsonStructure(['auth']);
     }
 
+    public function test_new_workspace_roles_can_subscribe_to_an_existing_event(): void
+    {
+        $event = Event::factory()->create();
+        $this->configureBroadcaster();
+
+        foreach (['live_manager', 'stream_operator'] as $role) {
+            $this->actingAs(User::factory()->create(['role' => $role]))
+                ->post('/broadcasting/auth', [
+                    'socket_id' => '123.456',
+                    'channel_name' => "private-events.{$event->id}.clips",
+                ])
+                ->assertOk()
+                ->assertJsonStructure(['auth']);
+        }
+    }
+
     public function test_admin_cannot_subscribe_to_event_clips(): void
     {
         $event = Event::factory()->create();

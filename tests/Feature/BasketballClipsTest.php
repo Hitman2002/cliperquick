@@ -45,7 +45,60 @@ class BasketballClipsTest extends TestCase
             ->assertDontSee('<option value="goal"', false)
             ->assertDontSee('<option value="score_change"', false)
             ->assertDontSee('<option value="penalty"', false);
-        Http::assertNothingSent();
+    }
+
+    public function test_basketball_clip_title_uses_sportsdata_club_abbreviation(): void
+    {
+        config(['services.sportsdata.key' => 'test-key', 'services.sportsdata.account' => 'test-account']);
+        Http::fake([
+            '*/search*' => Http::response(['data' => [
+                ['type' => 'club', 'id' => 946, 'display_name' => 'Crvena zvezda'],
+            ]]),
+            '*/clubs/946' => Http::response(['data' => [
+                'id' => 946, 'sport_id' => 2, 'name' => 'KK Crvena zvezda Belgrade',
+                'short_name' => 'Crvena zvezda', 'abbreviation' => 'CZV',
+            ]]),
+        ]);
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        $this->actingAs($operator)->post(route('operator.events.store'), $this->eventData())
+            ->assertSessionHasNoErrors()->assertRedirect();
+
+        $event = Event::query()->sole();
+        $this->assertSame('CZV', $event->away_club_abbreviation);
+        $clip = Clip::factory()->for($event)->create([
+            'team_name' => 'Crvena zvezda',
+            'player_name' => 'Baldwin Jr. P.',
+            'minute' => 12,
+        ]);
+        $this->assertSame("Baldwin Jr. P. (CZV) 12'", $clip->highlightTitle());
+    }
+
+    public function test_existing_basketball_event_can_receive_club_abbreviation(): void
+    {
+        config(['services.sportsdata.key' => 'test-key', 'services.sportsdata.account' => 'test-account']);
+        Http::fake([
+            '*/search*' => Http::response(['data' => [
+                ['type' => 'club', 'id' => 946, 'display_name' => 'Crvena zvezda'],
+            ]]),
+            '*/clubs/946' => Http::response(['data' => [
+                'id' => 946, 'sport_id' => 2, 'name' => 'KK Crvena zvezda Belgrade',
+                'short_name' => 'Crvena zvezda', 'abbreviation' => 'CZV',
+            ]]),
+        ]);
+        $event = Event::factory()->create([
+            'sport' => Sport::Basketball,
+            'home_team' => 'Partizan',
+            'away_team' => 'Crvena zvezda',
+        ]);
+
+        $this->artisan('events:backfill-club-abbreviations', ['--event' => $event->id, '--dry-run' => true])
+            ->assertSuccessful();
+        $this->assertNull($event->fresh()->away_club_abbreviation);
+
+        $this->artisan('events:backfill-club-abbreviations', ['--event' => $event->id])
+            ->assertSuccessful();
+        $this->assertSame('CZV', $event->fresh()->away_club_abbreviation);
     }
 
     #[TestWith(['competition_name'])]
@@ -103,7 +156,6 @@ class BasketballClipsTest extends TestCase
             'home_team' => 'Partizan',
             'away_team' => 'Crvena zvezda',
         ]);
-        Http::assertNothingSent();
     }
 
     public function test_an_event_cannot_change_sport_after_creation(): void

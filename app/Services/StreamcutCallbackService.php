@@ -8,6 +8,7 @@ use App\Exceptions\ClipArchiveException;
 use App\Exceptions\StreamcutConflictException;
 use App\Jobs\ArchiveStreamcutContext;
 use App\Jobs\RecoverStreamcutHighlight;
+use App\Jobs\ResolveStreamcutPlayerDisplayName;
 use App\Models\Clip;
 use App\Models\Event;
 use Carbon\CarbonImmutable;
@@ -243,6 +244,12 @@ class StreamcutCallbackService
             DB::table('streamcut_highlights')->where('id', $rowId)->update(['clip_id' => $clip->id]);
         }
 
+        if (filled($clip->player_name) && filled($clip->team_name)) {
+            ResolveStreamcutPlayerDisplayName::dispatch($clip->id, $clip->player_name)
+                ->onConnection('streamcut_context')
+                ->afterCommit();
+        }
+
         ArchiveStreamcutContext::dispatch($clip->id)
             ->onConnection('streamcut_context')
             ->delay(CarbonImmutable::parse($highlight['outUtc'])->addSeconds($event->fineCutAfterSeconds() + 4));
@@ -303,6 +310,14 @@ class StreamcutCallbackService
         $side = data_get($moment, 'team.side');
         $clock = $moment['clock'] ?? null;
         $minute = is_string($clock) && preg_match('/^(\d+)/', $clock, $matches) ? min(130, (int) $matches[1]) : null;
+        if ($event->scoreboard_sync_frame_utc !== null && $event->scoreboard_sync_seconds !== null && isset($highlight['inUtc'])) {
+            $scoreboardSeconds = $event->scoreboard_sync_seconds
+                + CarbonImmutable::parse($highlight['inUtc'])->getTimestamp()
+                - $event->scoreboard_sync_frame_utc->getTimestamp();
+            if ($scoreboardSeconds >= 0 && $scoreboardSeconds <= 130 * 60) {
+                $minute = intdiv($scoreboardSeconds, 60);
+            }
+        }
         $score = $moment['scoreAfter'] ?? null;
         $duration = (float) $highlight['outSec'] - (float) $highlight['inSec'];
 
