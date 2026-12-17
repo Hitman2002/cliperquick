@@ -81,7 +81,7 @@ Ovo nije kapacitetni test za 1080p original, konkurentne operatore ili produkcio
 
 Fokusirani Media Engine testovi, postojeći `ClipArchiveCopyTest` i Node testovi prolaze. Širi skup postojećih testova (`ClipArchiveCopy`, `StreamcutHlsArchive`, `StreamcutContext`, `OperatorStreams`) završio je sa 22 testa i jednim padom: `StreamcutHlsArchiveTest::test_approval_can_export_mp4_from_saved_hls_segments` očekuje `data-hls-url` kontekstnu rutu, dok postojeći `_detail.blade.php` bira live-preview URL. Ni view ni ovaj test nisu menjani u ovoj celini; pad je evidentiran za posebno razrešenje. To nije dokaz da produkcioni izvoz ne radi.
 
-Predložen je izolovani `.github/workflows/media-engine-integration.yml`: radi na relevantnim putanjama draft PR-a i ručno, generiše jednokratni 140 s signal, pokreće PHP/Node/HTTP fixture testove i gradi assete. Ne koristi produkcionu bazu ni signal. CI rezultat za novi SHA čeka GitHub izvršavanje; ako GitHub runner ili repozitorijum ograniče workflow, potrebna je zasebna provera.
+Izolovani `.github/workflows/media-engine-integration.yml` radi na relevantnim putanjama draft PR-a i ručno, generiše jednokratni 140 s signal, pokreće PHP/Node/HTTP fixture testove i gradi assete. Ne koristi produkcionu bazu ni signal. [Prvo GitHub izvršavanje za `e02494f`](https://github.com/Hitman2002/cliperquick/actions/runs/50110960767) prošlo je za 1 min 34 s. Naredne izmene trackera ponovo pokreću isti workflow.
 
 ![Aktivni Proxy DVR](media-engine-growing-dvr.jpg)
 
@@ -129,7 +129,7 @@ Predložen je izolovani `.github/workflows/media-engine-integration.yml`: radi n
 | 17.12.2026. · validacija stvarnog para | Read-only pregled jedne arhivirane sesije: 1.800 segmenata, proxy 720p50 i original 1080p50, po jedan AAC; PDT razlika +205 ms, hash-upareni audio PTS +60 ms na početku/sredini/kraju. Nema kopiranja medija ni produkcionih izmena. | Duži sintetički signal sa stvarnim PTS resetom, dve audio trake i browser proverom. |
 | 17.12.2026. · reconnect i browser | Generisan 140 s signal sa vidljivim timecode-om i stvarnim PTS resetom. Reconnect export i A→B scenario: 3 PHP testa, 20 tvrdnji. Localhost HTTP fixture + Chrome/HLS.js: rast manifesta, raniji DVR seek, playback preko prekida, Proxy Live. Četiri screenshot-a u docs. | Benchmark, istraživanje jedne frejm razlike, regresija i izolovani CI. |
 | 17.12.2026. · preciznost i benchmark | Testni frame-indexed filter dao je 0/0 kadrova na 25/30/50/59,94 FPS; postojeći vremenski exporter ostaje nepromenjen. Izmereni 10/30/60/120 s lossless exporti i resursi su u tabeli. | Proveriti indeksni pristup na stvarnom VFR/reconnect signalu i usaglasiti finalni profil. |
-| 17.12.2026. · regresija i CI | Lokalni HTTP fixture testovi prolaze; evidentiran jedan pad u postojećem StreamcutHlsArchive testu. Dodat izolovani CI workflow za razvojne fixture i testove. | Sačekati CI rezultat za novi SHA i razrešiti postojeći view/test nesklad odvojeno. |
+| 17.12.2026. · regresija i CI | Lokalni HTTP fixture testovi prolaze; evidentiran jedan pad u postojećem StreamcutHlsArchive testu. Izolovani GitHub CI za `e02494f` prošao je za 1 min 34 s. | Razrešiti postojeći view/test nesklad odvojeno; novi SHA ponovo proveriti kroz CI. |
 
 ## Šablon za naredni upis
 
