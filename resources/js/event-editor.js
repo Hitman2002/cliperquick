@@ -1,6 +1,7 @@
 import { attachHlsVideo, mediaPlayingDate } from './hls-video.js';
 import { afterVideoReady } from './media-ready.js';
 import { contextCutRange, dvrClipRange } from './clip-dvr-range.js';
+import { frameStepSeconds } from './media-engine-proxy-player.js';
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 
@@ -198,6 +199,7 @@ if (editor && form) {
     let sourceKind = editor.dataset.sourceKind;
     let sourceOffset = Number(editor.dataset.sourceOffset) || 0;
     let sourceUrl = sourceInput.value;
+    const frameStep = frameStepSeconds(editor.dataset.proxyFrameRate) ?? 1 / 50;
     let previewReady = false;
     let previewChecking = false;
     let previewGeneration = 0;
@@ -578,7 +580,7 @@ if (editor && form) {
         const window = seekWindow();
         if (!window) return null;
         const value = sourceKind === 'hls'
-            ? Math.round(clamp(seconds, window.start, window.end) * 50) / 50
+            ? Math.round(clamp(seconds, window.start, window.end) / frameStep) * frameStep
             : Math.round(clamp(seconds, window.start, window.end));
         if (kind === 'in' && cut('out') !== null && value >= cut('out')) {
             inputs.out.value = '';
@@ -748,7 +750,7 @@ if (editor && form) {
         const window = seekWindow();
         if (!window) return;
         video.pause();
-        video.currentTime = clamp(Math.round(video.currentTime * 50 + direction) / 50, window.start, window.end);
+        video.currentTime = clamp(Math.round(video.currentTime / frameStep + direction) * frameStep, window.start, window.end);
         fineCenter = video.currentTime;
         render();
     };

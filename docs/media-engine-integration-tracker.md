@@ -6,13 +6,13 @@ Poslednje ažuriranje: 17.12.2026. Radna grana: `media-engine-integration-prep`.
 
 | Faza | Status | Sledeći konkretan korak | Kriterijum završetka |
 | --- | --- | --- | --- |
-| 0. Inventar Clipper-a | Delimično završeno | Dopuniti stvarnim merenjima proxy/original signala, brojem audio traka i FPS | Parametri iz koda i izmereni mediji su razdvojeni; uzorci su anonimni |
+| 0. Inventar Clipper-a | Delimično završeno | Pribaviti upareni stvarni proxy/original uzorak iste sesije | Izmeren jedan lokalni proxy segment i sintetički parovi; stvarni upareni uzorak nije dostupan lokalno |
 | 1. Zajednički ugovor | Čeka Media Engine tim | Usaglasiti četiri logička izvora, identitet sesije, vremenske oznake i autentikaciju | Odobrena verzija ugovora sa primerima aktivnog i završenog DVR-a |
-| 2. Izolovan PHP klijent | Nije početo | Interfejs, DTO, tipizirana stanja, mock provider i testovi bez stvarnog API-ja | Testovi prolaze; produkcioni tok nije preusmeren |
-| 3. Veza događaj–kanal–sesija | Nije početo | Predlog šeme, atomska rezervacija i provera preklapanja | Razvojna migracija i testovi dvostruke rezervacije i ponovne upotrebe kanala |
-| 4. Proxy player | Nije početo | Razvojni izbor Proxy Live / Proxy DVR uz isti operatorski interfejs | Seek i povratak na Live rade dok sesija raste; originalni URL nije u browseru |
-| 5. Original DVR adapter | Nije početo | Bezbedno čitanje samo potrebnih završenih segmenata | Ograničeni disk/RAM/vreme, validacija izvora, nedostajući segment se odbija |
-| 6. Eksport i preciznost | Nije početo | Sintetički proxy/original parovi pri više FPS i audio profila | Izmeren prvi/poslednji kadar, A/V sinhronizacija i kvalitet finalnog klipa |
+| 2. Izolovan PHP klijent | Mock i DI potvrđeni u kodu i testu | Pravi REST adapter tek posle potvrđenog ugovora | Idempotency replay, 202/accepted i nedostupnost testirani; produkcioni tok nije preusmeren |
+| 3. Veza događaj–kanal–sesija | Potvrđeno u razvojnom kodu i SQLite testu | Dopuniti stanja sesije kada API ugovor bude poznat | Migracija i 3 testa potvrđuju zabranu dvostruke rezervacije i očuvanje stare sesije |
+| 4. Proxy player | Razvojni modul i Node test potvrđeni | Priključiti kada backend dobije potvrđene proxy URL-ove i autorizaciju | Seek po UTC i povratak na Live testirani; originalni URL nije u modulu |
+| 5. Original DVR adapter | Lokalni prototip potvrđen; daljinski adapter čeka URL/auth ugovor | Dodati siguran remote fetch uz ograničenja kada Q1/Q3/Q6 budu jasni | Lokalni snapshot samo potrebnih završenih segmenata; odbija nebezbedan i nedovršen opseg |
+| 6. Eksport i preciznost | Sintetički testovi potvrđeni | Izmeriti stvarni upareni uzorak i A/V sync pre prihvatanja tolerancije | 25/30/50/59,94 FPS, dve originalne audio trake, različit GOP i diskontinuitet u manifestu |
 | 7. Predaja | Nije početo | Kompletan scenario A→B, negativni testovi i draft PR | Rezultati, screenshotovi, commit SHA i otvorena pitanja u draft PR-u |
 
 ## Potvrđeno i još nepotvrđeno
@@ -21,7 +21,25 @@ Poslednje ažuriranje: 17.12.2026. Radna grana: `media-engine-integration-prep`.
 - **Potvrđeno u Clipper kodu:** `ClipArchiveService::alignPreviewTime()` traži podudarne audio pakete između proxy i originala. Traži najmanje tri podudaranja, raspon offseta manji od 40 ms, originalni segment do 6 s od proxy segmenta. Metoda se poziva u `archive()` za kraj intervala; `archiveInterval()` ne poziva je. `segmentTiming()` čita samo prvi audio stream za poravnanje.
 - **Potvrđeno u Clipper kodu:** editor korak nazvan pomeranje za kadar iznosi fiksnih 1/50 s. To nije dokaz preciznosti jednog kadra na izvoru od 25, 30 ili 59,94 FPS.
 - **Potvrđeno u pregledanoj Media Engine grani `feature/local-media-pipeline`:** [predlog API ugovora](https://github.com/Hitman2002/kliper-media-engine/blob/feature/local-media-pipeline/docs/api-contract.md) je označen kao neimplementiran; lokalni media pipeline daje HLS preview, ali ne DVR sesiju. Ovaj nalaz ne opisuje nužno druge ili novije grane Media Engine-a.
-- **Nije izmereno:** stvarni proxy/original FPS, bitrate, rezolucije originala, kodeci i broj audio traka na reprezentativnim signalima; keyframe razlika; odstupanje prvog i poslednjeg kadra; ponašanje kroz reconnect; zahtevana tolerancija finalnog reza.
+- **Izmereno na jednom lokalnom proxy segmentu:** 1280×720, H.264, 25 FPS, jedan AAC audio stream; ukupni bitrate TS segmenta oko 2,82 Mb/s, audio oko 134 kb/s. Ovo nije uparen proxy/original uzorak i ne dokazuje opšti profil kanala.
+- **Nije izmereno na stvarnom uparenom signalu:** originalna rezolucija/bitrate, proxy/original PTS drift, A/V sinhronizacija, ponašanje kroz stvarni reconnect i zahtevana tolerancija finalnog reza.
+
+### Sintetički proxy → original test
+
+Izvor: 6 s HLS, original 320×180 H.264 + 2 AAC trake, proxy 160×90 H.264 + 1 AAC traka. Proxy i original imaju različit GOP (3 s / 2 s), isti UTC anchor i `PROGRAM-DATE-TIME`; oba aktivna manifesta nemaju `ENDLIST` i sadrže oznaku `DISCONTINUITY`. Oznaka reza na proxy vremenu: IN 1,24 s, OUT 3,24 s. Originalni exporter kopira samo završene segmente potrebnog opsega u privremeni VOD manifest i čuva obe audio trake. Poređenje je urađeno po hash vrednosti dekodiranih kadrova originala i lossless kodiranog finalnog klipa.
+
+| FPS originala | Prvi kadar: cilj → izvoz | Poslednji kadar: cilj → izvoz | Odstupanje IN / OUT |
+| --- | --- | --- | --- |
+| 25 | 31 → 31 | 80 → 80 | 0 / 0 kadrova |
+| 30 | 38 → 37 | 97 → 97 | −1 / 0 kadar |
+| 50 | 62 → 61 | 161 → 161 | −1 / 0 kadar |
+| 60000/1001 (59,94) | 75 → 74 | 194 → 193 | −1 / −1 kadar |
+
+Ovo meri prototip lokalnog eksporta, ne garantovanu preciznost Media Engine-a. Sintetički diskontinuitet je oznaka u manifestu; stvarni PTS reset/reconnect nije simuliran. `archive()` poravnava samo kraj preko prvog audio streama, dok `archiveInterval()` direktno seče originalni UTC opseg i koristi stream copy; ove dve putanje nisu ekvivalentne. Fiksni korak 1/50 s u editoru sada se menja samo kada razvojni izvor dostavi FPS; browser seek i dalje ne garantuje kadar bez verifikovanog vremenskog mapiranja.
+
+Razvojni exporter lossless kodira samo finalni klip iz originalnih kadrova, kopira sve originalne audio trake i ograničava zahtev na 120 s, 128 segmenata i 2 GiB ulaznih segmenata. Nije povezan sa produkcionim editorom ni sa daljinskim Media Engine skladištem. Za daljinski adapter još treba potvrđen način autentikacije, opseg ovlašćenih hostova, trajanje URL-a i status zatvorenih segmenata.
+
+Za zajednički ugovor tražiti racionalni FPS, stabilan UTC anchor za oba DVR izvora, eksplicitno mapiranje UTC/PTS preko diskontinuiteta, identitete svih audio traka, potvrdu da je segment zatvoren i dostupan, te odvojene autorizovane URL-ove za browser proxy i backend original. Q1–Q8 ostaju otvorena.
 
 ## Odluke koje važe za razvoj
 
@@ -52,6 +70,11 @@ Poslednje ažuriranje: 17.12.2026. Radna grana: `media-engine-integration-prep`.
 | --- | --- | --- |
 | 16.12.2026. | Objavljen početni tehnički inventar na razvojnoj grani, commit `2e9aee8`. | Dopuniti proxy/original tok. |
 | 17.12.2026. | Potvrđeni parametri iz Clipper koda; pripremljen paket pitanja i ovaj tracker. Bez produkcionih izmena i bez novih merenja video signala. | Izmeriti reprezentativne lokalne proxy/original uzorke i dobiti odgovore Q1–Q8. |
+| 17.12.2026. · F2 | Dodat izolovani `MediaEngineClientInterface`, `MockMediaEngineClient`, DTO operacije i DI koji je podrazumevano isključen. Mock nema stvarne REST rute; test: 2 testa, 11 tvrdnji. Lokalni `vendor` je samo razvojni junction; produkcioni tok nije vezan za klijent. | Proširiti negativne testove, zatim model veze događaj–kanal–sesija. |
+| 17.12.2026. · F3 | Dodate razvojne tabele za assignment i istoriju DVR sesija. Jedinstveni aktivni ključ kanala i događaja sprečava preklapanje; oslobađanje čuva staru sesiju. SQLite: 3 testa, 6 tvrdnji. | Mock i player scenario aktivnog DVR-a. |
+| 17.12.2026. · F4 | Dodat izolovani proxy player modul sa izborom Live/DVR, UTC seek u dostupnom opsegu i povratkom na Live; Node: 2 testa. Editor sada može da koristi prosleđeni FPS umesto fiksnih 1/50 s; bez metadata zadržava dosadašnji korak. Nema operatorske rute koja aktivira novi modul. | Sintetički video parovi, stvarna preciznost i export iz originala. |
+| 17.12.2026. · F5 | Lokalni exporter validira segmente, odbija nebezbedan/nedovršen opseg i pravi privremeni VOD snapshot samo potrebnih završenih TS segmenata. Aktivni manifest bez `ENDLIST` direktno zadržava FFmpeg u čekanju, što testni snapshot rešava. Remote adapter ostaje otvoren do Q1/Q3/Q6. | Ugovor za siguran pristup originalnim segmentima. |
+| 17.12.2026. · F6 | Sintetički parovi na 25/30/50/59,94 FPS, različiti GOP, dve originalne audio trake, UTC/PDT i oznaka diskontinuiteta. Prvi/poslednji kadar izmeren u tabeli; fokusirani PHPUnit: 11 testova, 88 tvrdnji; Node: 2 testa. Dodate razvojne fabrike i samostalni seeder. Stvarni PTS reset i A/V drift nisu provereni. | Stvarni upareni signal, auth/URL ugovor i integracija adaptera. |
 
 ## Šablon za naredni upis
 
