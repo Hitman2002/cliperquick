@@ -14,6 +14,35 @@ class OperatorEventAccessTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_operator_can_access_two_assigned_events_but_no_other_event(): void
+    {
+        Http::fake();
+
+        $firstEvent = Event::factory()->create();
+        $secondEvent = Event::factory()->create();
+        $otherEvent = Event::factory()->create();
+        $operator = User::factory()->create(['role' => 'operator', 'allowed_event_id' => $firstEvent->id]);
+        $operator->assignedEvents()->attach($secondEvent);
+        $secondClip = Clip::factory()->for($secondEvent)->create(['status' => ClipStatus::Pending]);
+        $otherClip = Clip::factory()->for($otherEvent)->create(['status' => ClipStatus::Pending]);
+
+        $this->actingAs($operator)->get(route('operator.workspace', ['section' => 'events']))
+            ->assertOk()
+            ->assertViewHas('events', fn ($events) => $events->pluck('id')->sort()->values()->all() === [$firstEvent->id, $secondEvent->id]);
+        $this->get(route('operator.workspace', ['section' => 'clipers-combo']))
+            ->assertOk()
+            ->assertViewHas('clips', fn ($clips) => $clips->pluck('id')->all() === [$secondClip->id]);
+        $this->get(route('operator.events.show', $firstEvent))->assertOk();
+        $this->get(route('operator.events.show', $secondEvent))->assertOk();
+        $this->get(route('operator.events.show', $otherEvent))->assertNotFound();
+        $this->get(route('operator.events.edit', $firstEvent))->assertOk();
+        $this->get(route('operator.events.edit', $otherEvent))->assertNotFound();
+        $this->get(route('operator.clips.show', $secondClip))
+            ->assertRedirect(route('operator.workspace', ['section' => 'clipers-combo', 'clip' => $secondClip->id]));
+        $this->get(route('operator.clips.show', $otherClip))->assertNotFound();
+        $this->post(route('operator.events.store'))->assertNotFound();
+    }
+
     public function test_restricted_operator_only_sees_assigned_event_and_its_clips_in_workspaces(): void
     {
         Http::fake();
@@ -72,7 +101,7 @@ class OperatorEventAccessTest extends TestCase
         $this->assertDatabaseCount('events', 1);
     }
 
-    public function test_unrestricted_operator_can_still_see_all_events(): void
+    public function test_operator_without_assignment_cannot_see_events(): void
     {
         Http::fake();
 
@@ -82,8 +111,8 @@ class OperatorEventAccessTest extends TestCase
 
         $this->actingAs($operator)->get(route('operator.workspace', ['section' => 'events']))
             ->assertOk()
-            ->assertViewHas('events', fn ($events) => $events->pluck('id')->sort()->values()->all() === [$firstEvent->id, $secondEvent->id]);
-        $this->get(route('operator.events.show', $firstEvent))->assertOk();
-        $this->get(route('operator.events.show', $secondEvent))->assertOk();
+            ->assertViewHas('events', fn ($events) => $events->isEmpty());
+        $this->get(route('operator.events.show', $firstEvent))->assertNotFound();
+        $this->get(route('operator.events.show', $secondEvent))->assertNotFound();
     }
 }
