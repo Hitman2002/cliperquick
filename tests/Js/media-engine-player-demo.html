@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="sr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Media Engine proxy DVR — razvojni test</title>
+    <style>
+        body { margin: 0; background: #101924; color: #ecf2f7; font: 16px system-ui, sans-serif; }
+        main { max-width: 1020px; margin: 28px auto; padding: 0 20px; }
+        h1 { font-size: 26px; margin: 0 0 4px; }
+        p { color: #a9bacb; margin: 0 0 18px; }
+        video { display: block; width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 10px; }
+        .controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+        button { border: 1px solid #49799d; border-radius: 7px; padding: 10px 15px; background: #193a53; color: white; font: inherit; cursor: pointer; }
+        button:hover { background: #25597d; }
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+        .stats div { padding: 12px; border: 1px solid #2f4559; border-radius: 7px; background: #162738; }
+        .stats strong { display: block; color: #7ac4f4; margin-bottom: 4px; }
+        #error { color: #ff9b9b; min-height: 24px; }
+    </style>
+</head>
+<body>
+<main>
+    <h1>Proxy Live / DVR — razvojni browser test</h1>
+    <p>Rastuća lokalna HLS sesija; nema produkcionog kanala ni originalnog URL-a u playeru.</p>
+    <video id="video" controls playsinline muted></video>
+    <div class="controls">
+        <button id="dvr">Otvori Proxy DVR</button>
+        <button id="seek-early">Vrati na raniji deo (10 s)</button>
+        <button id="seek-reset">Idi pred reconnect (65 s)</button>
+        <button id="live">Proxy Live</button>
+    </div>
+    <div id="error" role="alert"></div>
+    <div class="stats">
+        <div><strong>Izvor</strong><span id="mode">učitavanje</span></div>
+        <div><strong>Reprodukcija</strong><span id="playback">—</span></div>
+        <div><strong>DVR seekable</strong><span id="seekable">—</span></div>
+        <div><strong>UTC kadar</strong><span id="utc">—</span></div>
+        <div><strong>Rastući manifest</strong><span id="growth">—</span></div>
+    </div>
+</main>
+<script type="module">
+    import { createMediaEngineProxyPlayer } from '/resources/js/media-engine-proxy-player.js';
+
+    const video = document.querySelector('#video');
+    const error = document.querySelector('#error');
+    const player = createMediaEngineProxyPlayer(video, {
+        liveUrl: '/fixture/proxy/live.m3u8',
+        dvrUrl: '/fixture/proxy/dvr.m3u8',
+    });
+    const anchor = Date.parse('2026-12-17T12:00:00Z');
+    const open = async (kind) => {
+        error.textContent = '';
+        try {
+            if (kind === 'dvr') await player.openDvr();
+            else await player.goLive();
+            document.querySelector('#mode').textContent = player.mode === 'dvr' ? 'Proxy DVR' : 'Proxy Live';
+            await video.play();
+        } catch (cause) {
+            error.textContent = cause.message;
+        }
+    };
+    document.querySelector('#dvr').onclick = () => open('dvr');
+    document.querySelector('#live').onclick = () => open('live');
+    document.querySelector('#seek-early').onclick = () => {
+        if (!player.seekRecordedUtc(anchor + 10000)) error.textContent = 'Raniji deo još nije dostupan.';
+        else error.textContent = '';
+    };
+    document.querySelector('#seek-reset').onclick = () => {
+        if (!player.seekRecordedUtc(anchor + 65000)) error.textContent = 'Deo pred reconnect još nije dostupan.';
+        else error.textContent = '';
+    };
+    video.addEventListener('error', () => { error.textContent = `Video greška: ${video.error?.code ?? 'nepoznato'}`; });
+    setInterval(async () => {
+        document.querySelector('#playback').textContent = `${video.paused ? 'pauza' : 'reprodukuje'} · ${video.currentTime.toFixed(2)} s`;
+        document.querySelector('#seekable').textContent = video.seekable.length
+            ? `${video.seekable.start(0).toFixed(2)} – ${video.seekable.end(video.seekable.length - 1).toFixed(2)} s` : '—';
+        const date = player.currentUtc();
+        document.querySelector('#utc').textContent = date?.toISOString() ?? 'PDT još nije dostupan';
+        try {
+            const state = await (await fetch('/fixture/state.json')).json();
+            document.querySelector('#growth').textContent = `${state.available_seconds.toFixed(1)} s dostupno · ${state.growing ? 'snimanje traje' : 'kraj testnog izvora'}`;
+        } catch {}
+    }, 1000);
+    await open('dvr');
+</script>
+</body>
+</html>

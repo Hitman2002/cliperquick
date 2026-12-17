@@ -18,7 +18,7 @@ const loadHls = () => {
     return hlsScript;
 };
 
-export async function attachHlsVideo(video, onError = () => {}, { signal } = {}) {
+export async function attachHlsVideo(video, onError = () => {}, { signal, preferHlsJs = false } = {}) {
     const url = video.dataset.hlsUrl;
     if (!url || signal?.aborted) return null;
 
@@ -37,13 +37,13 @@ export async function attachHlsVideo(video, onError = () => {}, { signal } = {})
         }
     } catch (error) {
         if (signal?.aborted || video.dataset.hlsUrl !== url) return null;
-        if (!video.canPlayType('application/vnd.apple.mpegurl')) {
+        if (preferHlsJs || !video.canPlayType('application/vnd.apple.mpegurl')) {
             onError(error.message);
             return null;
         }
     }
 
-    if (video.canPlayType('application/vnd.apple.mpegurl')) {
+    if (!preferHlsJs && video.canPlayType('application/vnd.apple.mpegurl')) {
         video.src = url;
         video.load();
         return null;
