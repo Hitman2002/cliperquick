@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Event;
-use App\Services\StreamcutStreamClock;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
@@ -13,20 +12,20 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use InvalidArgumentException;
 
 class StreamcutKickoffController extends Controller
 {
-    public function __invoke(Request $request, Event $event, StreamcutStreamClock $clock): RedirectResponse|JsonResponse
+    public function __invoke(Request $request, Event $event): RedirectResponse|JsonResponse
     {
         $data = $request->validate([
             'period' => ['required', 'integer', Rule::in([1, 2])],
             'sec' => ['required_without:frame_utc', 'numeric', 'between:0,999999.999'],
-            'frame_utc' => ['required_without:sec', 'date'],
+            'frame_utc' => ['required_without:sec', 'date', 'regex:/(?:Z|[+-]\d{2}:\d{2})$/i'],
         ]);
 
         $period = (int) $data['period'];
         $column = "streamcut_kickoff_{$period}_sec";
+        $utcColumn = "streamcut_kickoff_{$period}_utc";
         $lock = Cache::lock("streamcut.kickoff.{$event->id}.{$period}", 20);
 
         if (! $lock->get()) {
@@ -38,23 +37,18 @@ class StreamcutKickoffController extends Controller
             if (! $event->streamcut_start_job_id) {
                 throw ValidationException::withMessages(['period' => 'Streamcut posao još nije pokrenut.']);
             }
-            if ($event->{$column} !== null) {
+            if ($event->{$column} !== null || $event->{$utcColumn} !== null) {
                 throw ValidationException::withMessages(['period' => 'Početak ovog poluvremena je već poslat.']);
             }
-            if ($period === 2 && $event->streamcut_kickoff_1_sec === null) {
+            if ($period === 2 && $event->streamcut_kickoff_1_sec === null && $event->streamcut_kickoff_1_utc === null) {
                 throw ValidationException::withMessages(['period' => 'Prvo pošaljite početak prvog poluvremena.']);
             }
 
-            try {
-                $seconds = isset($data['frame_utc'])
-                    ? $clock->secondsAt($event, CarbonImmutable::parse($data['frame_utc'])->utc())
-                    : (float) $data['sec'];
-            } catch (InvalidArgumentException $exception) {
-                throw ValidationException::withMessages(['frame_utc' => $exception->getMessage()]);
-            }
-            if ($seconds < 0 || $seconds > 999999.999) {
-                throw ValidationException::withMessages(['frame_utc' => 'Vreme kadra nije ispravno.']);
-            }
+            $frameUtc = isset($data['frame_utc'])
+                ? CarbonImmutable::parse($data['frame_utc'])->utc()->format('Y-m-d\TH:i:s.v\Z')
+                : null;
+            $seconds = $frameUtc === null ? (float) $data['sec'] : null;
+            $payload = ['period' => $period] + ($frameUtc !== null ? ['utc' => $frameUtc] : ['sec' => $seconds]);
 
             $baseUrl = config('services.streamcut.engine_base_url');
             $token = config('services.streamcut.engine_token');
@@ -67,10 +61,7 @@ class StreamcutKickoffController extends Controller
                     ->acceptJson()
                     ->connectTimeout(3)
                     ->timeout(10)
-                    ->post(rtrim($baseUrl, '/').'/jobs/'.$event->streamcut_start_job_id.'/kickoff', [
-                        'period' => $period,
-                        'sec' => $seconds,
-                    ]);
+                    ->post(rtrim($baseUrl, '/').'/jobs/'.$event->streamcut_start_job_id.'/kickoff', $payload);
             } catch (ConnectionException) {
                 throw ValidationException::withMessages(['period' => 'Veza sa Streamcut API-jem nije uspela.']);
             }
@@ -79,12 +70,12 @@ class StreamcutKickoffController extends Controller
                 throw ValidationException::withMessages(['period' => 'Streamcut API je vratio HTTP '.$response->status().'.']);
             }
 
-            $event->update([$column => $seconds]);
+            $event->update([$frameUtc !== null ? $utcColumn : $column => $frameUtc ?? $seconds]);
 
             $message = "Početak {$period}. poluvremena je poslat.";
 
             return $request->expectsJson()
-                ? response()->json(['message' => $message, 'period' => $period, 'sec' => $seconds])
+                ? response()->json(['message' => $message] + $payload)
                 : back()->with('status', $message);
         } finally {
             $lock->release();

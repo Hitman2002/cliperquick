@@ -1,0 +1,194 @@
+@extends('layouts.operator')
+
+@section('content')
+    <section class="w-full rounded-2xl border border-[#4d3d63] bg-[#120d1c]/95 p-5 text-white shadow-[0_18px_48px_rgba(0,0,0,0.35)] sm:p-6" aria-labelledby="administration-heading">
+        <div class="mb-6 flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+                <h1 id="administration-heading" class="text-2xl font-bold">Administration</h1>
+                <p class="mt-2 text-sm text-[#bcb4ca]">Svi nalozi i status prijave. Aktivan znači da nalog ima sesiju korišćenu u poslednjih {{ config('session.lifetime') }} minuta.</p>
+            </div>
+
+            <div class="flex flex-wrap gap-3 lg:shrink-0 lg:justify-end" aria-label="Administration opcije">
+                <button type="button" disabled title="Uskoro" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#c8ff45]/40 bg-[#c8ff45]/10 px-4 text-sm font-semibold text-[#d5ff62]">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-4" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3"/></svg>
+                    Export to PDF
+                </button>
+                <button type="button" data-open-modal="admin-new-company-modal" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#5a466e] bg-[#241a31] px-4 text-sm font-semibold text-[#e6deef] shadow-[0_4px_14px_rgba(0,0,0,0.2)] transition hover:border-[#c8ff45] hover:text-[#d5ff62] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c8ff45]">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-4" aria-hidden="true"><path d="M4 21V7l8-4 8 4v14M2 21h20M8 9h2m4 0h2M8 13h2m4 0h2M9 21v-4h6v4"/></svg>
+                    New company
+                </button>
+                <button type="button" data-open-modal="admin-new-user-modal" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#d5ff62] px-5 text-sm font-bold text-[#171321] shadow-[0_6px_22px_rgba(213,255,98,0.16)] transition hover:bg-[#e2ff91] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d5ff62]">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-4" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
+                    New user
+                </button>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-[#4d3d63]">
+            <table class="w-full min-w-[640px] text-left text-sm">
+                <thead class="bg-[#241a31] text-xs uppercase tracking-wide text-[#bcb4ca]">
+                    <tr>
+                        <th scope="col" class="px-4 py-3">Nalog</th>
+                        <th scope="col" class="px-4 py-3">Email</th>
+                        <th scope="col" class="px-4 py-3">Uloga</th>
+                        <th scope="col" class="px-4 py-3">Status</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#4d3d63]">
+                    @forelse ($users as $user)
+                        @php($isActive = in_array($user->id, $activeUserIds))
+                        <tr>
+                            <th scope="row" class="px-4 py-3 font-semibold">{{ $user->name }}</th>
+                            <td class="px-4 py-3 text-[#d6cde0]">{{ $user->email }}</td>
+                            <td class="px-4 py-3 text-[#d6cde0]">{{ $user->roleLabel() }}</td>
+                            <td class="px-4 py-3">
+                                <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold {{ $isActive ? 'bg-[#c8ff45]/15 text-[#d5ff62]' : 'bg-white/10 text-[#bcb4ca]' }}">{{ $isActive ? 'Aktivan' : 'Neaktivan' }}</span>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="4" class="px-4 py-6 text-center text-[#bcb4ca]">Nema naloga.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <dialog id="admin-new-user-modal" aria-labelledby="admin-new-user-heading" aria-describedby="admin-new-user-description" class="m-auto max-h-[92vh] w-[min(94vw,920px)] max-w-none overflow-y-auto rounded-2xl border border-[#5a466e] bg-[#120d1c] p-0 text-white shadow-[0_28px_90px_rgba(0,0,0,0.75)] backdrop:bg-[#05030b]/80">
+        <div class="flex items-start justify-between gap-4 border-b border-[#4d3d63] px-5 py-5 sm:px-7">
+            <div>
+                <h2 id="admin-new-user-heading" class="text-xl font-bold">New user</h2>
+                <p id="admin-new-user-description" class="mt-1 text-sm text-[#bcb4ca]">Izaberite način kreiranja novog naloga i dodele pristupa.</p>
+            </div>
+            <button type="button" data-close-modal aria-label="Zatvori" class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#5a466e] bg-[#241a31] text-[#e6deef] transition hover:border-[#c8ff45] hover:text-[#d5ff62] focus-visible:outline-2 focus-visible:outline-[#c8ff45]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-5" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>
+            </button>
+        </div>
+
+        <div class="grid gap-4 p-5 sm:grid-cols-2 sm:p-7">
+            <button type="button" data-open-modal="admin-send-invite-modal" class="flex min-h-40 flex-col items-start rounded-2xl border border-[#5a466e] bg-[#21172d] p-5 text-left transition hover:border-[#c8ff45] hover:bg-[#2a1d3b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c8ff45]">
+                <span class="flex size-10 items-center justify-center rounded-xl bg-[#0b0613] text-[#d5ff62]" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-5"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
+                </span>
+                <span class="mt-5 text-base font-bold text-white">Send invite</span>
+                <span class="mt-2 text-sm leading-5 text-[#bcb4ca]">Pošaljite pozivnicu i dozvolite korisniku da sam izabere lozinku.</span>
+            </button>
+            <button type="button" data-open-modal="admin-create-user-modal" class="flex min-h-40 flex-col items-start rounded-2xl border border-[#5a466e] bg-[#21172d] p-5 text-left transition hover:border-[#c8ff45] hover:bg-[#2a1d3b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c8ff45]">
+                <span class="flex size-10 items-center justify-center rounded-xl bg-[#0b0613] text-[#d5ff62]" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-5"><path d="M12 4v16M4 12h16"/></svg>
+                </span>
+                <span class="mt-5 text-base font-bold text-white">Create now</span>
+                <span class="mt-2 text-sm leading-5 text-[#bcb4ca]">Kreirajte nalog odmah i dodelite mu pristup.</span>
+            </button>
+        </div>
+    </dialog>
+
+    <dialog id="admin-new-company-modal" aria-labelledby="admin-new-company-heading" aria-describedby="admin-new-company-description" class="m-auto max-h-[92vh] w-[min(94vw,500px)] max-w-none overflow-y-auto rounded-2xl border border-[#5a466e] bg-[#120d1c] p-0 text-white shadow-[0_28px_90px_rgba(0,0,0,0.75)] backdrop:bg-[#05030b]/80">
+        <div class="flex items-start justify-between gap-4 border-b border-[#4d3d63] px-5 py-5 sm:px-6">
+            <div>
+                <h2 id="admin-new-company-heading" class="text-xl font-bold">New company</h2>
+                <p id="admin-new-company-description" class="mt-1 text-sm text-[#bcb4ca]">Unesite naziv kompanije i maksimalan broj naloga.</p>
+            </div>
+            <button type="button" data-close-modal aria-label="Zatvori" class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#5a466e] bg-[#241a31] text-[#e6deef] transition hover:border-[#c8ff45] hover:text-[#d5ff62] focus-visible:outline-2 focus-visible:outline-[#c8ff45]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-5" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>
+            </button>
+        </div>
+
+        <div class="grid gap-5 px-5 py-6 sm:px-6">
+            <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Company name
+                <input type="text" autocomplete="organization" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+            </label>
+            <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Max users
+                <input type="number" min="1" inputmode="numeric" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+            </label>
+        </div>
+
+        <div class="flex flex-wrap justify-end gap-3 border-t border-[#4d3d63] px-5 py-4 sm:px-6">
+            <button type="button" data-close-modal class="min-h-11 rounded-xl border border-[#5a466e] bg-[#241a31] px-4 text-sm font-semibold text-[#e6deef] transition hover:border-[#c8ff45] hover:text-[#d5ff62] focus-visible:outline-2 focus-visible:outline-[#c8ff45]">Cancel</button>
+            <button type="button" disabled title="Uskoro" class="min-h-11 rounded-xl bg-[#d5ff62] px-5 text-sm font-bold text-[#171321] shadow-[0_6px_22px_rgba(213,255,98,0.16)]">Create company</button>
+        </div>
+    </dialog>
+
+    <dialog id="admin-create-user-modal" aria-labelledby="admin-create-user-heading" aria-describedby="admin-create-user-description" class="m-auto max-h-[92vh] w-[min(94vw,920px)] max-w-none overflow-y-auto rounded-2xl border border-[#5a466e] bg-[#120d1c] p-0 text-white shadow-[0_28px_90px_rgba(0,0,0,0.75)] backdrop:bg-[#05030b]/80">
+        <div class="flex items-start justify-between gap-4 border-b border-[#4d3d63] px-5 py-5 sm:px-7">
+            <div>
+                <h2 id="admin-create-user-heading" class="text-xl font-bold">New user</h2>
+                <p id="admin-create-user-description" class="mt-1 text-sm text-[#bcb4ca]">Unesite podatke za novi nalog, ulogu i vreme pristupa.</p>
+            </div>
+            <button type="button" data-close-modal aria-label="Zatvori" class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#5a466e] bg-[#241a31] text-[#e6deef] transition hover:border-[#c8ff45] hover:text-[#d5ff62] focus-visible:outline-2 focus-visible:outline-[#c8ff45]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-5" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>
+            </button>
+        </div>
+
+        <div class="grid gap-5 p-5 sm:grid-cols-2 sm:p-7">
+            <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Name
+                <input type="text" autocomplete="given-name" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+            </label>
+            <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Lastname
+                <input type="text" autocomplete="family-name" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+            </label>
+            <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Email
+                <input type="email" autocomplete="email" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+            </label>
+            <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Password
+                <input type="password" autocomplete="new-password" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+            </label>
+            <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Company
+                <select disabled class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-[#bcb4ca]">
+                    <option>Kompanije još nisu dostupne</option>
+                </select>
+            </label>
+            <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Role
+                <select class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+                    <option value="operator">Operator</option>
+                    <option value="live_manager">Live Manager</option>
+                    <option value="stream_operator">Operator prenosa</option>
+                    <option value="admin">Administrator</option>
+                </select>
+            </label>
+            <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Permission start
+                <input type="datetime-local" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white scheme-dark outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+            </label>
+            <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Permission end
+                <input type="datetime-local" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white scheme-dark outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+            </label>
+        </div>
+    </dialog>
+
+    <dialog id="admin-send-invite-modal" aria-labelledby="admin-send-invite-heading" aria-describedby="admin-send-invite-description" class="m-auto max-h-[92vh] w-[min(94vw,920px)] max-w-none overflow-y-auto rounded-2xl border border-[#5a466e] bg-[#120d1c] p-0 text-white shadow-[0_28px_90px_rgba(0,0,0,0.75)] backdrop:bg-[#05030b]/80">
+        <div class="flex items-start justify-between gap-4 border-b border-[#4d3d63] px-5 py-5 sm:px-7">
+            <div>
+                <h2 id="admin-send-invite-heading" class="text-xl font-bold">New user</h2>
+                <p id="admin-send-invite-description" class="mt-1 text-sm text-[#bcb4ca]">Pošaljite pozivnicu i odredite ulogu i vreme pristupa.</p>
+            </div>
+            <button type="button" data-close-modal aria-label="Zatvori" class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#5a466e] bg-[#241a31] text-[#e6deef] transition hover:border-[#c8ff45] hover:text-[#d5ff62] focus-visible:outline-2 focus-visible:outline-[#c8ff45]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-5" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>
+            </button>
+        </div>
+
+        <div class="grid gap-5 p-5 sm:grid-cols-2 sm:p-7">
+            <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Email
+                <input type="email" autocomplete="email" placeholder="ime@primer.com" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none placeholder:text-[#8f829e] focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+            </label>
+            <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Company
+                <select disabled class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-[#bcb4ca]">
+                    <option>Kompanije još nisu dostupne</option>
+                </select>
+            </label>
+            <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Role
+                <select class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+                    <option value="operator">Operator</option>
+                    <option value="live_manager">Live Manager</option>
+                    <option value="stream_operator">Operator prenosa</option>
+                    <option value="admin">Administrator</option>
+                </select>
+            </label>
+            <div class="hidden sm:block"></div>
+            <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Permission start
+                <input type="datetime-local" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white scheme-dark outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+            </label>
+            <label class="block text-xs font-semibold uppercase tracking-wide text-[#bcb4ca]">Permission end
+                <input type="datetime-local" class="mt-2 block h-11 w-full rounded-xl border border-[#5a466e] bg-[#21172d] px-3 text-sm font-normal normal-case tracking-normal text-white scheme-dark outline-none focus:border-[#c8ff45] focus:ring-2 focus:ring-[#c8ff45]/15">
+            </label>
+        </div>
+    </dialog>
+@endsection

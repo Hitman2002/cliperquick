@@ -4,11 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Event;
 use App\Models\User;
-use App\Services\StreamcutStreamClock;
-use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
-use Mockery\MockInterface;
 use Tests\TestCase;
 
 class StreamcutKickoffTest extends TestCase
@@ -56,31 +53,31 @@ class StreamcutKickoffTest extends TestCase
         Http::assertSentCount(2);
     }
 
-    public function test_operator_sends_the_current_hls_frame_as_stream_seconds(): void
+    public function test_operator_sends_the_current_hls_frame_as_utc_time(): void
     {
         Http::fake(['https://engine.example.test/jobs/*/kickoff' => Http::response('', 204)]);
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['streamcut_start_job_id' => '0123456789abcdef']);
-        $this->mock(StreamcutStreamClock::class, function (MockInterface $mock) use ($event): void {
-            $mock->shouldReceive('secondsAt')->once()->withArgs(fn ($actualEvent, $frame) => $actualEvent->is($event)
-                && $frame instanceof CarbonImmutable
-                && $frame->toIso8601String() === '2026-11-01T21:05:00+00:00'
-            )->andReturn(300.125);
-        });
-
         $this->actingAs($operator)->postJson(route('operator.events.streamcut-kickoff', $event), [
             'period' => 1,
             'frame_utc' => '2026-11-01T21:05:00.000Z',
-        ])->assertOk()->assertJsonPath('period', 1)->assertJsonPath('sec', 300.125);
+        ])->assertOk()->assertJsonPath('period', 1)->assertJsonPath('utc', '2026-11-01T21:05:00.000Z');
 
-        Http::assertSent(fn ($request) => $request->data() === ['period' => 1, 'sec' => 300.125]);
-        $this->assertSame('300.125', $event->fresh()->streamcut_kickoff_1_sec);
+        Http::assertSent(fn ($request) => $request->data() === ['period' => 1, 'utc' => '2026-11-01T21:05:00.000Z']);
+        $this->assertSame('2026-11-01T21:05:00.000Z', $event->fresh()->streamcut_kickoff_1_utc);
 
         $this->postJson(route('operator.events.streamcut-kickoff', $event), [
             'period' => 1,
             'frame_utc' => '2026-11-01T21:05:00.000Z',
         ])->assertUnprocessable()->assertJsonValidationErrors(['period']);
         Http::assertSentCount(1);
+
+        $this->postJson(route('operator.events.streamcut-kickoff', $event), [
+            'period' => 2,
+            'frame_utc' => '2026-11-01T22:05:00.000Z',
+        ])->assertOk()->assertJsonPath('utc', '2026-11-01T22:05:00.000Z');
+        $this->assertSame('2026-11-01T22:05:00.000Z', $event->fresh()->streamcut_kickoff_2_utc);
+        Http::assertSentCount(2);
     }
 
     public function test_second_half_cannot_be_sent_before_first_half(): void
@@ -111,6 +108,12 @@ class StreamcutKickoffTest extends TestCase
             ->assertSee('data-period="1"', false);
 
         $event->update(['streamcut_kickoff_1_sec' => 300.125]);
+        $this->get(route('operator.events.show', $event))
+            ->assertOk()
+            ->assertSee('Pošalji kickoff drugog poluvremena')
+            ->assertSee('data-period="2"', false);
+
+        $event->update(['streamcut_kickoff_1_sec' => null, 'streamcut_kickoff_1_utc' => '2026-11-01T21:05:00.000Z']);
         $this->get(route('operator.events.show', $event))
             ->assertOk()
             ->assertSee('Pošalji kickoff drugog poluvremena')

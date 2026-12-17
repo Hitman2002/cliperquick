@@ -18,11 +18,11 @@ const loadHls = () => {
     return hlsScript;
 };
 
-export async function attachHlsVideo(video, onError = () => {}, { signal } = {}) {
+export async function attachHlsVideo(video, onError = () => {}, { signal, preferHlsJs = false } = {}) {
     const url = video.dataset.hlsUrl;
     if (!url || signal?.aborted) return null;
 
-    if (video.canPlayType('application/vnd.apple.mpegurl')) {
+    if (!preferHlsJs && video.canPlayType('application/vnd.apple.mpegurl')) {
         video.src = url;
         video.load();
         return null;

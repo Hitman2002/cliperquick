@@ -35,7 +35,15 @@ class StreamcutContextService
                 return $locked;
             }
 
-            $archived = $this->archive->archiveHlsInterval($event, $in->subSeconds($before), $out->addSeconds($after));
+            try {
+                $archived = $this->archive->archiveHlsInterval($event, $in->subSeconds($before), $out->addSeconds($after));
+            } catch (ClipArchiveException $exception) {
+                if ($locked->context_video_path && Storage::disk('local')->exists($locked->context_video_path)) {
+                    return $locked;
+                }
+
+                throw $exception;
+            }
             $path = $archived['path'];
             $oldPath = $locked->context_video_path;
             $locked->update([
