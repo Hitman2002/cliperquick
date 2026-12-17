@@ -1,0 +1,13 @@
+[Unit]
+Description=Release finished CliperQuick SRT ports after DVR sync
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/cliperquick.com
+Environment=PATH=/usr/bin:/bin
+ExecStart=/usr/bin/php /opt/cliperquick.com/artisan streamcut:auto-release-ports --no-interaction
+TimeoutStartSec=120

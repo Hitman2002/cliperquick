@@ -1,0 +1,1 @@
+www-data ALL=(root) NOPASSWD: /usr/local/sbin/cliper-srt-archive 10020 start-sync, /usr/local/sbin/cliper-srt-archive 10021 start-sync, /usr/local/sbin/cliper-srt-archive 10022 start-sync, /usr/local/sbin/cliper-srt-archive 10023 start-sync, /usr/local/sbin/cliper-srt-archive 10024 start-sync
