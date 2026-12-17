@@ -92,8 +92,9 @@ class Clip extends Model
     #[Scope]
     protected function visibleTo(Builder $query, User $user): void
     {
-        if ($user->allowed_event_id !== null) {
-            $query->where('event_id', $user->allowed_event_id);
+        $allowedEventIds = $user->allowedEventIds();
+        if ($allowedEventIds !== [] || in_array($user->role, ['operator', 'stream_operator'], true)) {
+            $query->whereIn('event_id', $allowedEventIds);
         }
     }
 
@@ -209,9 +210,12 @@ class Clip extends Model
         }
 
         $team = $this->teamAbbreviation();
-        $minute = $this->streamMinute();
+        $minute = $this->minute ?? $this->streamMinute();
+        $displayMinute = $minute !== null && $minute > 90 && $minute <= 120 && ! $this->event->went_to_extra_time
+            ? '90+'.($minute - 90)
+            : $minute;
 
-        return $title.($team ? " ({$team})" : '').($minute !== null ? " {$minute}'" : '');
+        return $title.($team ? " ({$team})" : '').($displayMinute !== null ? " {$displayMinute}'" : '');
     }
 
     public function streamMinute(): ?int
@@ -235,6 +239,16 @@ class Clip extends Model
     {
         if (blank($this->team_name)) {
             return null;
+        }
+
+        $side = $this->teamSide($this->team_name);
+        $abbreviation = match ($side) {
+            'home' => $this->event->home_club_abbreviation,
+            'away' => $this->event->away_club_abbreviation,
+            default => null,
+        };
+        if (filled($abbreviation)) {
+            return $abbreviation;
         }
 
         $name = trim($this->team_name);

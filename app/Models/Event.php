@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 
@@ -20,10 +21,15 @@ use Illuminate\Support\Facades\Storage;
     'sport',
     'competition',
     'competition_api_id',
+    'competition_logo_url',
     'home_team',
     'away_team',
     'home_club_api_id',
     'away_club_api_id',
+    'home_club_abbreviation',
+    'away_club_abbreviation',
+    'home_club_logo_url',
+    'away_club_logo_url',
     'home_score',
     'away_score',
     'home_penalties',
@@ -90,6 +96,11 @@ class Event extends Model
         return $this->hasMany(Clip::class);
     }
 
+    public function operators(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'event_user');
+    }
+
     public function streamcutHighlights(): HasMany
     {
         return $this->hasMany(StreamcutHighlight::class);
@@ -149,8 +160,9 @@ class Event extends Model
     #[Scope]
     protected function visibleTo(Builder $query, User $user): void
     {
-        if ($user->allowed_event_id !== null) {
-            $query->whereKey($user->allowed_event_id);
+        $allowedEventIds = $user->allowedEventIds();
+        if ($allowedEventIds !== [] || in_array($user->role, ['operator', 'stream_operator'], true)) {
+            $query->whereKey($allowedEventIds);
         }
     }
 
@@ -200,13 +212,17 @@ class Event extends Model
      *
      * @return array<string, mixed>|null
      */
-    public function homeClub(): ?array
+    public function homeClub(bool $cachedOnly = false): ?array
     {
         if ($this->sport !== Sport::Football) {
             return null;
         }
 
         $client = app(SportsDataClient::class);
+
+        if ($cachedOnly) {
+            return $this->home_club_api_id ? $client->cachedClub($this->home_club_api_id) : $client->cachedClubByName($this->home_team);
+        }
 
         return $this->home_club_api_id ? $client->club($this->home_club_api_id) : $client->clubByName($this->home_team);
     }
@@ -216,13 +232,17 @@ class Event extends Model
      *
      * @return array<string, mixed>|null
      */
-    public function awayClub(): ?array
+    public function awayClub(bool $cachedOnly = false): ?array
     {
         if ($this->sport !== Sport::Football) {
             return null;
         }
 
         $client = app(SportsDataClient::class);
+
+        if ($cachedOnly) {
+            return $this->away_club_api_id ? $client->cachedClub($this->away_club_api_id) : $client->cachedClubByName($this->away_team);
+        }
 
         return $this->away_club_api_id ? $client->club($this->away_club_api_id) : $client->clubByName($this->away_team);
     }
@@ -232,7 +252,7 @@ class Event extends Model
      *
      * @return array<string, mixed>|null
      */
-    public function competitionData(): ?array
+    public function competitionData(bool $cachedOnly = false): ?array
     {
         if ($this->sport !== Sport::Football) {
             return null;
@@ -240,22 +260,50 @@ class Event extends Model
 
         $client = app(SportsDataClient::class);
 
+        if ($cachedOnly) {
+            return $this->competition_api_id ? $client->cachedCompetition($this->competition_api_id) : $client->cachedCompetitionByName($this->competition);
+        }
+
         return $this->competition_api_id ? $client->competition($this->competition_api_id) : $client->competitionByName($this->competition);
     }
 
-    public function homeClubLogoUrl(): ?string
+    public function homeClubLogoUrl(bool $cachedOnly = false): ?string
     {
-        return $this->clubImageUrl($this->homeClub());
+        if ($cachedOnly) {
+            return $this->home_club_logo_url;
+        }
+
+        if ($this->home_club_logo_url) {
+            return $this->home_club_logo_url;
+        }
+
+        return self::logoUrlFromSportsData($this->homeClub($cachedOnly));
     }
 
-    public function awayClubLogoUrl(): ?string
+    public function awayClubLogoUrl(bool $cachedOnly = false): ?string
     {
-        return $this->clubImageUrl($this->awayClub());
+        if ($cachedOnly) {
+            return $this->away_club_logo_url;
+        }
+
+        if ($this->away_club_logo_url) {
+            return $this->away_club_logo_url;
+        }
+
+        return self::logoUrlFromSportsData($this->awayClub($cachedOnly));
     }
 
-    public function competitionIconUrl(): ?string
+    public function competitionIconUrl(bool $cachedOnly = false): ?string
     {
-        return $this->clubImageUrl($this->competitionData());
+        if ($cachedOnly) {
+            return $this->competition_logo_url;
+        }
+
+        if ($this->competition_logo_url) {
+            return $this->competition_logo_url;
+        }
+
+        return self::logoUrlFromSportsData($this->competitionData($cachedOnly));
     }
 
     public function venueImageUrl(): ?string
@@ -274,7 +322,7 @@ class Event extends Model
     /**
      * @param  array<string, mixed>|null  $data
      */
-    private function clubImageUrl(?array $data): ?string
+    public static function logoUrlFromSportsData(?array $data): ?string
     {
         return $data['photo_url'] ?? $data['logo_url'] ?? $data['crest_url'] ?? null;
     }
