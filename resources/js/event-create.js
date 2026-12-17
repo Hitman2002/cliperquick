@@ -269,6 +269,8 @@ const initializeEventForm = (form) => {
     }, { signal });
 };
 
-export function initializeEventForms(root) {
-    root.querySelectorAll('[data-event-form]').forEach(initializeEventForm);
+export function initializeEventForms(root, includeClosedDialogs = false) {
+    root.querySelectorAll('[data-event-form]').forEach((form) => {
+        if (includeClosedDialogs || !form.closest('dialog:not([open])')) initializeEventForm(form);
+    });
 }

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Sport;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -22,6 +23,14 @@ class SportsDataClient
     public function club(int $id): ?array
     {
         return $this->cached("sportsdata.club.{$id}", "/clubs/{$id}");
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function cachedClub(int $id): ?array
+    {
+        return Cache::get("sportsdata.club.{$id}");
     }
 
     /**
@@ -84,6 +93,117 @@ class SportsDataClient
         return $records;
     }
 
+    public function playerDisplayName(Sport $sport, ?int $clubId, string $clubName, string $playerName): ?string
+    {
+        $club = $clubId ? $this->club($clubId) : $this->clubForSportByName($sport, $clubName);
+        $abbreviation = $club['abbreviation'] ?? null;
+        if (! is_string($abbreviation) || ! preg_match('/^[A-Za-z0-9]{2,10}$/', $abbreviation)) {
+            return null;
+        }
+
+        $query = $playerName;
+        if (str_contains($query, ',')) {
+            [$lastName, $firstName] = array_map('trim', explode(',', $query, 2));
+            $query = trim($firstName.' '.$lastName);
+        }
+
+        $sportCode = $sport === Sport::Basketball ? 'BC' : 'SC';
+        $cacheKey = 'sportsdata.player-display-name.'.$sportCode.'.'.$club['id'].'.'.sha1(Str::lower(Str::ascii($query)));
+        $cachedName = Cache::get($cacheKey);
+        if (is_string($cachedName)) {
+            return $cachedName;
+        }
+
+        $response = $this->get("/sports/{$sportCode}/clubs/{$abbreviation}/players", ['q' => $query]);
+        $players = $response['data'] ?? null;
+        if (! is_array($players)) {
+            return null;
+        }
+
+        $incomingWords = $this->nameWords($playerName);
+        $matches = array_values(array_filter($players, function (mixed $player) use ($incomingWords): bool {
+            if (! is_array($player)) {
+                return false;
+            }
+
+            $fullName = trim(($player['first_name'] ?? '').' '.($player['last_name'] ?? ''));
+            $playerWords = $this->nameWords($fullName);
+
+            return $incomingWords !== [] && count(array_diff($incomingWords, $playerWords)) === 0;
+        }));
+        if (count($matches) !== 1) {
+            return null;
+        }
+
+        $displayName = $matches[0]['display_name'] ?? null;
+
+        if (! is_string($displayName) || blank(trim($displayName))) {
+            return null;
+        }
+
+        $displayName = trim($displayName);
+        Cache::put($cacheKey, $displayName, now()->addDay());
+
+        return $displayName;
+    }
+
+    /** @return array<string, mixed>|null */
+    public function clubForSportByName(Sport $sport, string $clubName): ?array
+    {
+        $cacheKey = 'sportsdata.club-for-sport.'.$sport->value.'.'.Str::slug($clubName);
+        $cachedId = Cache::get($cacheKey);
+        if (is_numeric($cachedId)) {
+            return $this->club((int) $cachedId);
+        }
+
+        $results = $this->searchRaw($clubName);
+        if ($results === null) {
+            return null;
+        }
+
+        $sportId = $sport === Sport::Basketball ? 2 : 1;
+        $requestedName = array_values(array_diff($this->nameWords($clubName), ['kk', 'fk', 'fc', 'afc']));
+        $matches = [];
+        foreach ($results as $result) {
+            if (! is_array($result) || ($result['type'] ?? null) !== 'club' || ! is_numeric($result['id'] ?? null)) {
+                continue;
+            }
+
+            $club = $this->club((int) $result['id']);
+            if (($club['sport_id'] ?? null) != $sportId) {
+                continue;
+            }
+
+            foreach (['short_name', 'name'] as $field) {
+                $candidateName = is_string($club[$field] ?? null)
+                    ? array_values(array_diff($this->nameWords($club[$field]), ['kk', 'fk', 'fc', 'afc']))
+                    : [];
+                if ($requestedName !== [] && $candidateName === $requestedName) {
+                    $matches[(int) $club['id']] = $club;
+                    break;
+                }
+            }
+        }
+
+        if (count($matches) !== 1) {
+            return null;
+        }
+
+        $club = reset($matches);
+        Cache::put($cacheKey, $club['id'], now()->addDay());
+
+        return $club;
+    }
+
+    /** @return array<int, string> */
+    private function nameWords(string $name): array
+    {
+        $normalized = Str::lower(Str::ascii($name));
+        $words = preg_split('/[^a-z0-9]+/', $normalized, -1, PREG_SPLIT_NO_EMPTY);
+
+        return array_values(array_diff($words ?: [], ['jr', 'sr']));
+    }
+
     /**
      * @return array<string, mixed>|null
      */
@@ -111,6 +231,14 @@ class SportsDataClient
     }
 
     /**
+     * @return array<string, mixed>|null
+     */
+    public function cachedCompetition(int $id): ?array
+    {
+        return Cache::get("sportsdata.competition.{$id}");
+    }
+
+    /**
      * @return array<int, array<string, mixed>>
      */
     public function search(string $query): array
@@ -131,6 +259,16 @@ class SportsDataClient
     }
 
     /**
+     * @return array<string, mixed>|null
+     */
+    public function cachedClubByName(string $name): ?array
+    {
+        $id = Cache::get('sportsdata.club-by-name.'.Str::slug($name));
+
+        return $id ? $this->cachedClub($id) : null;
+    }
+
+    /**
      * Resolve a competition by name via search, caching the name-to-ID match for a week.
      *
      * @return array<string, mixed>|null
@@ -140,6 +278,16 @@ class SportsDataClient
         $id = $this->resolveIdByName('competition', $name);
 
         return $id ? $this->competition($id) : null;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function cachedCompetitionByName(string $name): ?array
+    {
+        $id = Cache::get('sportsdata.competition-by-name.'.Str::slug($name));
+
+        return $id ? $this->cachedCompetition($id) : null;
     }
 
     private function resolveIdByName(string $type, string $name): ?int

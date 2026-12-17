@@ -4,6 +4,7 @@
 
 <section class="mb-9 rounded-2xl border border-white/10 bg-[#171120]/90 p-4 shadow-[0_12px_35px_rgba(0,0,0,0.25)] backdrop-blur-sm">
     <form method="GET" action="{{ route('operator.workspace', ['section' => 'clipers-combo']) }}" class="grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-[1.1fr_1fr_1fr_1fr_auto]">
+        <input type="hidden" name="group" value="{{ $group }}">
         <div class="min-w-0">
             <label for="filter-search" class="text-[10px] font-bold uppercase tracking-[0.14em] text-[#b6adc4]">Pretraga</label>
             <div class="relative mt-2">

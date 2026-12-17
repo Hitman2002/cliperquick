@@ -16,6 +16,52 @@ class OperatorStorageTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_storage_box_loads_twelve_events_at_a_time_from_saved_logo_urls(): void
+    {
+        Http::fake();
+        $operator = User::factory()->create(['role' => 'operator']);
+        $recentEvents = Event::factory()->count(12)->create([
+            'home_team' => 'Spain',
+            'away_team' => 'Argentina',
+            'competition' => 'Matching league',
+            'competition_logo_url' => 'https://images.example.test/league.png',
+            'home_club_logo_url' => 'https://images.example.test/spain.png',
+            'away_club_logo_url' => 'https://images.example.test/argentina.png',
+            'kickoff_at' => '2026-11-10 12:00:00',
+        ]);
+
+        $recentEvents->each(fn (Event $event) => Clip::factory()->for($event)->create(['status' => ClipStatus::Approved]));
+
+        $olderEvent = Event::factory()->create([
+            'home_team' => 'Spain',
+            'away_team' => 'Argentina',
+            'competition' => 'Older matching league',
+            'kickoff_at' => '2026-11-01 12:00:00',
+        ]);
+        Clip::factory()->for($olderEvent)->create(['status' => ClipStatus::Approved]);
+
+        $filteredUrl = '/operator/storage-box?from=2026-11-01&to=2026-11-30&team=Spain&sort=newest';
+
+        $this->actingAsAssignedOperator($operator)->get($filteredUrl, ['X-Storage-Refresh' => 'true'])
+            ->assertOk()
+            ->assertSee('Prikazano 12 od 13 događaja')
+            ->assertSee('data-storage-load-more', false)
+            ->assertSee('shown=24', false)
+            ->assertSee('team=Spain', false)
+            ->assertSee('src="https://images.example.test/league.png"', false)
+            ->assertDontSee('Older matching league')
+            ->assertDontSee('Filteri Storage Box')
+            ->assertDontSee('id="operator-shell"', false);
+
+        $this->get($filteredUrl.'&shown=24', ['X-Storage-Refresh' => 'true'])
+            ->assertOk()
+            ->assertSee('Older matching league')
+            ->assertSee('Prikazano 13 od 13 događaja')
+            ->assertDontSee('data-storage-load-more', false);
+
+        Http::assertNothingSent();
+    }
+
     public function test_remote_final_clip_has_a_playback_button_in_storage_box(): void
     {
         Http::fake();
@@ -25,7 +71,7 @@ class OperatorStorageTest extends TestCase
         $clip = Clip::factory()->for($event)->create(['status' => ClipStatus::Approved]);
         $clip->update(['video_path' => "final_highlights/events/event-{$event->id}/clip-{$clip->id}/final-0123456789abcdef.mp4"]);
 
-        $this->actingAs($operator)->get(route('operator.storage.show', $event))
+        $this->actingAsAssignedOperator($operator)->get(route('operator.storage.show', $event))
             ->assertOk()
             ->assertSee('Pusti klip')
             ->assertSee(route('operator.clips.video', $clip))
@@ -44,7 +90,7 @@ class OperatorStorageTest extends TestCase
             'team_name' => 'Newcastle United',
         ]);
 
-        $this->actingAs($operator)->get(route('operator.workspace', ['section' => 'clipers-combo']))
+        $this->actingAsAssignedOperator($operator)->get(route('operator.workspace', ['section' => 'clipers-combo']))
             ->assertOk()->assertSee('Joelinton');
         $this->get(route('operator.workspace', ['section' => 'storage-box']))
             ->assertOk()->assertDontSee('Crystal Palace – Newcastle United');
@@ -83,7 +129,7 @@ class OperatorStorageTest extends TestCase
         ]);
         Storage::disk('local')->put($replay->video_path, '#EXTM3U');
 
-        $this->actingAs($operator)->get(route('operator.storage.show', $event))
+        $this->actingAsAssignedOperator($operator)->get(route('operator.storage.show', $event))
             ->assertOk()
             ->assertSee('Approved Player')
             ->assertSee('Replay Player')

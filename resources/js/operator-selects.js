@@ -14,6 +14,7 @@ const initializeSelect = (select) => {
     const search = document.createElement('input');
     const optionsList = document.createElement('div');
     const menuId = `operator-select-menu-${nextSelectIndex++}`;
+    const isMatchSpeedSelect = select.hasAttribute('data-match-speed');
     let visibleOptions = [];
     let activeIndex = -1;
 
@@ -31,11 +32,18 @@ const initializeSelect = (select) => {
     arrow.setAttribute('aria-hidden', 'true');
     arrow.textContent = '⌄';
     trigger.append(label, arrow);
+    if (isMatchSpeedSelect) {
+        trigger.classList.replace('justify-between', 'justify-center');
+        trigger.classList.add('relative');
+        arrow.classList.add('absolute', 'right-0', 'top-1/2', '-translate-y-1/2', 'flex', 'h-4', 'w-4', 'items-center', 'justify-center');
+        arrow.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-2.5 w-2.5"><path d="m3.5 6 4.5 4.5L12.5 6"/></svg>';
+    }
 
     menu.id = menuId;
     menu.hidden = true;
     menu.setAttribute('role', 'listbox');
     menu.className = 'fixed z-[200] max-h-72 overflow-y-auto rounded-xl border border-[#5a466e] bg-[#21182f] p-1.5 shadow-[0_18px_44px_rgba(0,0,0,0.65)]';
+    if (isMatchSpeedSelect) menu.classList.replace('p-1.5', 'p-1');
     search.type = 'search';
     search.autocomplete = 'off';
     search.placeholder = 'Pretraži…';
@@ -111,6 +119,12 @@ const initializeSelect = (select) => {
             item.setAttribute('role', 'option');
             item.setAttribute('aria-selected', String(option.selected));
             item.className = 'block w-full rounded-lg px-3 py-2.5 text-left text-sm text-[#f5f1fa] transition hover:bg-[#42305c] focus:bg-[#42305c] focus:outline-none aria-selected:text-[#c8ff45] disabled:opacity-40';
+            if (isMatchSpeedSelect) {
+                item.classList.replace('px-3', 'px-1.5');
+                item.classList.replace('py-2.5', 'py-2');
+                item.classList.replace('text-left', 'text-center');
+                item.classList.replace('text-sm', 'text-xs');
+            }
             item.textContent = option.textContent.trim();
             item.addEventListener('pointerdown', event => event.preventDefault());
             item.addEventListener('click', () => choose(option));
@@ -189,8 +203,8 @@ const initializeSelect = (select) => {
     sync();
 };
 
-export function initializeOperatorSelects(root) {
+export function initializeOperatorSelects(root, includeClosedDialogs = false) {
     root.querySelectorAll('select:not([multiple])').forEach((select) => {
-        if (select.closest('#operator-shell')) initializeSelect(select);
+        if (select.closest('#operator-shell') && (includeClosedDialogs || !select.closest('dialog:not([open])'))) initializeSelect(select);
     });
 }

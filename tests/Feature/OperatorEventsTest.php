@@ -14,6 +14,7 @@ use App\Services\ClipArchiveService;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -36,10 +37,90 @@ class OperatorEventsTest extends TestCase
             'competition' => 'World Cup 2026',
         ]);
 
-        $this->actingAs($operator)->get('/operator/events')
+        $this->actingAsAssignedOperator($operator)->get('/operator/events')
             ->assertOk()
             ->assertSee('Spain – Argentina')
             ->assertSee('World Cup 2026');
+    }
+
+    public function test_event_cards_use_saved_logo_urls_without_requesting_sports_data(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        Event::factory()->create([
+            'home_team' => 'Cached Home',
+            'away_team' => 'Uncached Away',
+            'competition' => 'Cached League',
+            'home_club_api_id' => 101,
+            'away_club_api_id' => 102,
+            'competition_api_id' => 103,
+            'home_club_logo_url' => 'https://example.com/home.png',
+            'competition_logo_url' => 'https://example.com/league.png',
+        ]);
+        Cache::flush();
+        Http::preventStrayRequests();
+
+        $this->actingAsAssignedOperator($operator)->get('/operator/events')
+            ->assertOk()
+            ->assertSee('https://example.com/home.png')
+            ->assertSee('https://example.com/league.png')
+            ->assertSee('UNC');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_existing_event_logo_urls_can_be_saved_from_cached_records(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        $event = Event::factory()->create([
+            'home_club_api_id' => 101,
+            'away_club_api_id' => 102,
+            'competition_api_id' => 103,
+        ]);
+        Cache::put('sportsdata.club.101', ['logo_url' => 'https://example.com/home.png'], now()->addDay());
+        Cache::put('sportsdata.club.102', ['crest_url' => 'https://example.com/away.png'], now()->addDay());
+        Cache::put('sportsdata.competition.103', ['photo_url' => 'https://example.com/league.png'], now()->addDay());
+        Http::preventStrayRequests();
+
+        $this->artisan('events:backfill-logo-urls')->assertSuccessful();
+        Cache::flush();
+
+        $this->assertSame('https://example.com/home.png', $event->fresh()->home_club_logo_url);
+        $this->actingAsAssignedOperator($operator)->get('/operator/events')
+            ->assertOk()
+            ->assertSee('https://example.com/home.png')
+            ->assertSee('https://example.com/away.png')
+            ->assertSee('https://example.com/league.png');
+        Http::assertNothingSent();
+    }
+
+    public function test_existing_event_reuses_saved_logo_url_for_the_same_club(): void
+    {
+        Event::factory()->create(['home_club_api_id' => 101, 'home_club_logo_url' => 'https://example.com/home.png']);
+        $event = Event::factory()->create(['home_club_api_id' => 101]);
+        Cache::flush();
+        Http::preventStrayRequests();
+
+        $this->artisan('events:backfill-logo-urls')->assertSuccessful();
+
+        $this->assertSame('https://example.com/home.png', $event->fresh()->home_club_logo_url);
+        Http::assertNothingSent();
+    }
+
+    public function test_event_edit_form_is_loaded_separately_from_the_events_page(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        $event = Event::factory()->create();
+
+        $this->actingAsAssignedOperator($operator)->get('/operator/events')
+            ->assertOk()
+            ->assertSee('data-event-edit-url="'.route('operator.events.edit', $event).'"', false)
+            ->assertDontSee('id="edit-event-'.$event->id.'-modal"', false);
+
+        $this->get(route('operator.events.edit', $event))
+            ->assertOk()
+            ->assertSee('id="edit-event-'.$event->id.'-modal"', false)
+            ->assertSee('data-event-form', false)
+            ->assertDontSee('id="operator-shell"', false);
     }
 
     public function test_events_can_be_filtered_by_team(): void
@@ -50,7 +131,7 @@ class OperatorEventsTest extends TestCase
         Event::factory()->create(['home_team' => 'France', 'away_team' => 'England']);
         Event::factory()->create(['home_team' => 'Brazil', 'away_team' => 'Germany']);
 
-        $response = $this->actingAs($operator)->get('/operator/events?team=France');
+        $response = $this->actingAsAssignedOperator($operator)->get('/operator/events?team=France');
 
         $response->assertOk()
             ->assertSee('France – England')
@@ -64,7 +145,7 @@ class OperatorEventsTest extends TestCase
         $operator = User::factory()->create(['role' => 'operator']);
         Event::factory()->create(['home_team' => 'France', 'away_team' => 'England']);
 
-        $this->actingAs($operator)->get('/operator/events?team=Nonexistent')
+        $this->actingAsAssignedOperator($operator)->get('/operator/events?team=Nonexistent')
             ->assertOk()
             ->assertSee('Nema događaja za izabrane filtere');
     }
@@ -78,7 +159,7 @@ class OperatorEventsTest extends TestCase
             'kickoff_at' => '2026-11-01 23:30:00',
         ]);
 
-        $this->actingAs($operator)->get('/operator/events?from=2026-11-01&to=2026-11-01')
+        $this->actingAsAssignedOperator($operator)->get('/operator/events?from=2026-11-01&to=2026-11-01')
             ->assertOk()
             ->assertSee('Late Match –');
         $this->get('/operator/events?from=2026-11-02&to=2026-11-02')
@@ -97,7 +178,7 @@ class OperatorEventsTest extends TestCase
             'stream_url' => 'https://video.example.test/match.m3u8',
         ]);
 
-        $this->actingAs($operator)->get("/operator/events/{$event->id}")
+        $this->actingAsAssignedOperator($operator)->get("/operator/events/{$event->id}")
             ->assertOk()
             ->assertSee('Spain')
             ->assertSee('Argentina')
@@ -122,7 +203,7 @@ class OperatorEventsTest extends TestCase
         $pendingClip = Clip::factory()->for($event)->create(['type' => ClipType::Goal, 'status' => ClipStatus::Pending, 'player_name' => 'Pending Player']);
         Clip::factory()->for(Event::factory())->create(['type' => ClipType::Goal, 'status' => ClipStatus::Approved, 'player_name' => 'Other Player']);
 
-        $response = $this->actingAs($operator)->get(route('operator.events.show', $event))
+        $response = $this->actingAsAssignedOperator($operator)->get(route('operator.events.show', $event))
             ->assertOk()
             ->assertDontSee('Other Player');
 
@@ -146,6 +227,57 @@ class OperatorEventsTest extends TestCase
         $this->assertSame(ClipType::Goal->value, $xpath->query('//*[@id="event-finish-panel"]//*[@data-open-approved-clip]')->item(0)->getAttribute('data-clip-type'));
         $this->assertSame(ClipType::Goal->value, $xpath->query('//*[@id="event-finish-panel"]//*[@data-edit-clip]')->item(0)->getAttribute('data-clip-type'));
         $this->assertSame(route('operator.workspace', ['section' => 'clipers-combo', 'clip' => $pendingClip->id]), $xpath->query('//*[@id="event-combo-panel"]//a')->item(0)->getAttribute('href'));
+    }
+
+    public function test_combo_clip_exposes_team_side_when_streamcut_name_differs_from_event(): void
+    {
+        Http::fake();
+        $operator = User::factory()->create(['role' => 'operator']);
+        $event = Event::factory()->create([
+            'home_team' => 'Hamburger SV',
+            'away_team' => 'Schalke',
+            'stream_url' => 'https://video.example.test/match.m3u8',
+        ]);
+        $clip = Clip::factory()->for($event)->create([
+            'status' => ClipStatus::Pending,
+            'type' => ClipType::Goal,
+            'team_name' => 'Schalke 04',
+            'player_name' => 'M. Sylla',
+        ]);
+        $jobId = '1234567890abcdef';
+        DB::table('streamcut_jobs')->insert([
+            'id' => $jobId,
+            'event_id' => $event->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('streamcut_highlights')->insert([
+            'event_id' => $event->id,
+            'job_id' => $jobId,
+            'highlight_key' => hash('sha256', $jobId."\0".'test/side'),
+            'external_id' => 'test/side',
+            'group_id' => 'test',
+            'variant' => 'main',
+            'seq' => 1,
+            'state' => 'final',
+            'clip_id' => $clip->id,
+            'payload' => json_encode([
+                'inUtc' => '2026-11-01T12:34:00Z',
+                'moments' => [['team' => ['side' => 'away']]],
+            ], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $response = $this->actingAsAssignedOperator($operator)->get(route('operator.events.show', $event))->assertOk();
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $link = (new \DOMXPath($document))->query('//*[@data-open-combo-clip][@data-clip-id="'.$clip->id.'"]')->item(0);
+
+        $this->assertNotNull($link);
+        $this->assertSame('Schalke 04', $link->getAttribute('data-clip-team'));
+        $this->assertSame('away', $link->getAttribute('data-clip-team-side'));
+        $this->assertSame('M. Sylla', $link->getAttribute('data-clip-player'));
     }
 
     public function test_combo_clip_with_saved_context_can_open_in_the_event_editor(): void
@@ -205,7 +337,7 @@ class OperatorEventsTest extends TestCase
             ]);
         }
 
-        $response = $this->actingAs($operator)->get(route('operator.events.show', $event))->assertOk();
+        $response = $this->actingAsAssignedOperator($operator)->get(route('operator.events.show', $event))->assertOk();
         $document = new \DOMDocument;
         $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($document);
@@ -250,7 +382,7 @@ class OperatorEventsTest extends TestCase
         Clip::factory()->for($event)->create(['minute' => 74, 'status' => ClipStatus::Declined]);
         Clip::factory()->for(Event::factory())->create(['minute' => 81, 'status' => ClipStatus::Approved]);
 
-        $this->actingAs($operator)->get(route('operator.events.show', $event))
+        $this->actingAsAssignedOperator($operator)->get(route('operator.events.show', $event))
             ->assertOk()
             ->assertSee('data-match-track', false)
             ->assertSee('data-fine-track', false)
@@ -274,7 +406,7 @@ class OperatorEventsTest extends TestCase
             'occurred_at' => '2026-11-01 12:02:00',
         ]);
 
-        $this->actingAs($operator)->get(route('operator.events.show', $event))
+        $this->actingAsAssignedOperator($operator)->get(route('operator.events.show', $event))
             ->assertOk()
             ->assertSee('data-approved="1"', false)
             ->assertSee('data-cut-out="120"', false)
@@ -304,16 +436,16 @@ class OperatorEventsTest extends TestCase
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['stream_url' => 'https://video.example.test/original.m3u8']);
 
-        $this->actingAs($operator)->get(route('operator.events.show', $event))
+        $this->actingAsAssignedOperator($operator)->get(route('operator.events.show', $event))
             ->assertOk()
             ->assertDontSee('Podešavanje HLS izvora')
             ->assertDontSee('Sačuvaj izvor');
 
-        $this->actingAs($operator)->patch(route('admin.events.stream.update', $event), [
+        $this->actingAsAssignedOperator($operator)->patch(route('admin.events.stream.update', $event), [
             'stream_url' => 'https://video.example.test/changed.m3u8',
         ])->assertForbidden();
 
-        $this->actingAs($operator)->patch("/operator/events/{$event->id}/stream", [
+        $this->actingAsAssignedOperator($operator)->patch("/operator/events/{$event->id}/stream", [
             'stream_url' => 'https://video.example.test/changed.m3u8',
         ])->assertNotFound();
 
@@ -334,7 +466,7 @@ class OperatorEventsTest extends TestCase
             $mock->shouldReceive('archive')->once()->andReturn($videoPath);
         });
 
-        $this->actingAs($operator)->post(route('operator.events.clips.store', $event), [
+        $this->actingAsAssignedOperator($operator)->post(route('operator.events.clips.store', $event), [
             'type' => 'goal_replay',
             'team_name' => $event->home_team,
             'minute' => 42,
@@ -353,7 +485,7 @@ class OperatorEventsTest extends TestCase
         $this->assertSame(2400, $clip->cut_in_seconds);
         $this->assertSame(2421, $clip->cut_out_seconds);
 
-        $this->actingAs($operator)->get(route('operator.events.show', $event))
+        $this->actingAsAssignedOperator($operator)->get(route('operator.events.show', $event))
             ->assertOk()
             ->assertSee('Goal (replay)')
             ->assertSee('Long Goal')
@@ -373,7 +505,7 @@ class OperatorEventsTest extends TestCase
             $mock->shouldReceive('archive')->once()->andReturn("approved-clips/{$event->id}/test.mp4");
         });
 
-        $this->actingAs($operator)->post(route('operator.events.clips.store', $event), [
+        $this->actingAsAssignedOperator($operator)->post(route('operator.events.clips.store', $event), [
             'type' => 'goal',
             'team_name' => $event->home_team,
             'cut_in_seconds' => 2,
@@ -397,7 +529,7 @@ class OperatorEventsTest extends TestCase
             $mock->shouldReceive('archive')->once()->andThrow(new ClipArchiveException('Snimak je istekao.'));
         });
 
-        $this->actingAs($operator)->post(route('operator.events.clips.store', $event), [
+        $this->actingAsAssignedOperator($operator)->post(route('operator.events.clips.store', $event), [
             'type' => 'goal',
             'team_name' => $event->home_team,
             'cut_in_seconds' => 2400,
@@ -425,7 +557,7 @@ class OperatorEventsTest extends TestCase
             'occurred_at' => '2026-11-01T12:42:00.180Z',
         ];
 
-        $this->actingAs($operator)->postJson(route('operator.events.clips.store', $event), $data)
+        $this->actingAsAssignedOperator($operator)->postJson(route('operator.events.clips.store', $event), $data)
             ->assertStatus(202);
 
         $clip = $event->clips()->sole();
@@ -451,13 +583,13 @@ class OperatorEventsTest extends TestCase
         Storage::disk('local')->put($clip->video_path, 'mp4 data');
 
         $this->get(route('operator.clips.video', $clip))->assertRedirect('/login');
-        $this->actingAs($operator)->get(route('operator.clips.video', $clip))
+        $this->actingAsAssignedOperator($operator)->get(route('operator.clips.video', $clip))
             ->assertOk()
             ->assertHeader('Content-Type', 'video/mp4');
         $this->withHeader('Range', 'bytes=2-4')->get(route('operator.clips.video', $clip))
             ->assertStatus(206)
             ->assertHeader('Content-Range', 'bytes 2-4/8');
-        $this->actingAs($operator)->get(route('operator.workspace', ['section' => 'clipers-combo', 'clip' => $clip->id]))
+        $this->actingAsAssignedOperator($operator)->get(route('operator.workspace', ['section' => 'clipers-combo', 'clip' => $clip->id]))
             ->assertOk()
             ->assertSee('src="'.route('operator.clips.video', $clip).'"', false)
             ->assertDontSee('data-hls-url="'.$clip->source_video_url.'"', false);
@@ -476,7 +608,7 @@ class OperatorEventsTest extends TestCase
             'cut_out_seconds' => 633,
         ]);
 
-        $this->actingAs($operator)->get(route('operator.events.show', $event))
+        $this->actingAsAssignedOperator($operator)->get(route('operator.events.show', $event))
             ->assertOk()
             ->assertSee('Video fajl nije sačuvan');
         $this->get(route('operator.storage.show', $event))
@@ -490,7 +622,7 @@ class OperatorEventsTest extends TestCase
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['stream_url' => 'https://video.example.test/match.m3u8']);
 
-        $this->actingAs($operator)->post(route('operator.events.clips.store', $event), [
+        $this->actingAsAssignedOperator($operator)->post(route('operator.events.clips.store', $event), [
             'type' => 'goal',
             'team_name' => 'Unrelated team',
             'cut_in_seconds' => 100,
@@ -527,7 +659,7 @@ class OperatorEventsTest extends TestCase
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['home_team' => 'Manchester City', 'away_team' => 'Manchester United']);
 
-        $this->actingAs($operator)->get(route('operator.events.show', $event))
+        $this->actingAsAssignedOperator($operator)->get(route('operator.events.show', $event))
             ->assertOk()
             ->assertSee('src="https://media.api-sports.io/football/teams/50.png"', false)
             ->assertSee('src="https://media.api-sports.io/football/teams/33.png"', false);

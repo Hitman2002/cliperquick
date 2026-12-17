@@ -137,7 +137,7 @@ if (editor && form) {
             if (error.name !== 'AbortError') playerStatus.textContent = 'Spisak igrača trenutno nije dostupan; ime možete uneti ručno.';
         }
     };
-    teamSelect.addEventListener('change', () => loadPlayers());
+    teamSelect.addEventListener('change', event => loadPlayers(event.detail?.keepPlayer === true));
     playerInput.addEventListener('focus', () => {
         if (!playerRequest) loadPlayers(true);
         renderPlayerOptions();
@@ -180,8 +180,11 @@ if (editor && form) {
     };
     const populateManualClipFields = (clip) => {
         selectClipType(form.elements.namedItem('type'), clip.clipType, clip.clipTypeLabel);
-        teamSelect.value = clip.clipTeam;
-        teamSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        const teamOption = [...teamSelect.options].find(option => option.value === clip.clipTeam)
+            || (clip.clipTeamSide === 'home' ? teamSelect.options[0] : null)
+            || (clip.clipTeamSide === 'away' ? teamSelect.options[1] : null);
+        teamSelect.value = teamOption?.value || '';
+        teamSelect.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { keepPlayer: true } }));
         playerInput.value = clip.clipPlayer || '';
         const rating = form.querySelector(`input[name="rating"][value="${clip.clipRating || '5'}"]`);
         if (rating) rating.checked = true;
@@ -967,13 +970,7 @@ if (editor && form) {
             form.action = link.dataset.updateUrl;
             editMethod.disabled = false;
             editDecision.disabled = false;
-            selectClipType(form.elements.namedItem('type'), link.dataset.clipType, link.dataset.clipTypeLabel);
-            teamSelect.value = link.dataset.clipTeam;
-            teamSelect.dispatchEvent(new Event('change', { bubbles: true }));
-            playerInput.value = link.dataset.clipPlayer || '';
-            const rating = form.querySelector(`input[name="rating"][value="${link.dataset.clipRating}"]`);
-            if (rating) rating.checked = true;
-            updateRating();
+            populateManualClipFields(link.dataset);
             selectClipRange(marker, range.start, range.end, available);
             showMatchMarker(marker.dataset.clipId);
             video.currentTime = range.start;
@@ -1073,12 +1070,10 @@ if (editor && form) {
             video.play().catch(() => {});
         } else video.pause();
     });
-    editor.querySelectorAll('[data-match-speed]').forEach(button => button.addEventListener('click', () => {
-        video.playbackRate = Number(button.dataset.matchSpeed);
-        editor.querySelectorAll('[data-match-speed]').forEach(option => {
-            option.setAttribute('aria-pressed', String(option === button));
-        });
-    }));
+    const matchSpeedSelect = editor.querySelector('[data-match-speed]');
+    matchSpeedSelect?.addEventListener('change', () => {
+        video.playbackRate = Number(matchSpeedSelect.value);
+    });
     video.addEventListener('play', updatePlayButtons);
     video.addEventListener('pause', updatePlayButtons);
     updatePlayButtons();
