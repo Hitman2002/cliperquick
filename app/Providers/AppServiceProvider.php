@@ -5,7 +5,7 @@ namespace App\Providers;
 use App\Models\User;
 use App\Services\MediaEngine\ChannelMonitoringSource;
 use App\Services\MediaEngine\MediaEngineClientInterface;
-use App\Services\MediaEngine\MockMediaEngineClient;
+use App\Services\MediaEngine\PersistentMockMediaEngineClient;
 use App\Services\SportsDataClient;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -18,14 +18,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->singleton(MockMediaEngineClient::class);
+        $this->app->singleton(PersistentMockMediaEngineClient::class);
 
         $this->app->singleton(MediaEngineClientInterface::class, function (): MediaEngineClientInterface {
             if (config('media_engine.driver') !== 'mock') {
                 throw new \LogicException('Media Engine integration is disabled.');
             }
 
-            return $this->app->make(MockMediaEngineClient::class);
+            return $this->app->make(PersistentMockMediaEngineClient::class);
         });
 
         $this->app->singleton(ChannelMonitoringSource::class, function (): ChannelMonitoringSource {
@@ -33,7 +33,7 @@ class AppServiceProvider extends ServiceProvider
                 throw new \LogicException('Media Engine integration is disabled.');
             }
 
-            return $this->app->make(MockMediaEngineClient::class);
+            return $this->app->make(PersistentMockMediaEngineClient::class);
         });
 
         $this->app->singleton(SportsDataClient::class, fn () => new SportsDataClient(

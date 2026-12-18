@@ -39,6 +39,7 @@ final class MockMediaEngineClient implements ChannelMonitoringSource, MediaEngin
                 'signal_state' => ['online', 'offline', 'waiting', 'reconnecting', 'error'][$index % 5],
                 'recording_state' => 'inactive',
                 'recording_session_id' => null,
+                'recording_event_id' => null,
                 'original_timeline_id' => null,
                 'proxy_generation_id' => null,
                 'proxy_live_available' => false,
@@ -54,6 +55,49 @@ final class MockMediaEngineClient implements ChannelMonitoringSource, MediaEngin
                 'updated_at' => null,
             ];
         }
+    }
+
+    /** @return array<string, mixed> */
+    public function exportState(): array
+    {
+        return [
+            'schema_version' => 1,
+            'channels' => $this->channels,
+            'recordings' => $this->recordings,
+            'operations' => array_map(fn (MediaEngineOperation $operation): array => [
+                'id' => $operation->id,
+                'state' => $operation->state,
+                'channel_id' => $operation->channelId,
+                'session_id' => $operation->sessionId,
+                'error' => $operation->error,
+            ], $this->operations),
+            'requests' => $this->requests,
+            'actions' => $this->actions,
+            'available' => $this->available,
+            'monitoring' => $this->monitoring,
+            'mock_revision' => $this->mockRevision,
+            'mock_clock_tick' => $this->mockClockTick,
+        ];
+    }
+
+    /** @param array<string, mixed> $state */
+    public function restoreState(array $state): void
+    {
+        if (($state['schema_version'] ?? null) !== 1 || count($state['channels'] ?? []) !== 10) {
+            throw new \RuntimeException('Mock Media Engine state is invalid.');
+        }
+
+        $this->channels = $state['channels'];
+        $this->recordings = $state['recordings'];
+        $this->operations = array_map(fn (array $operation): MediaEngineOperation => new MediaEngineOperation(
+            $operation['id'], $operation['state'], $operation['channel_id'], $operation['session_id'], $operation['error'],
+        ), $state['operations']);
+        $this->requests = $state['requests'];
+        $this->actions = $state['actions'];
+        $this->available = $state['available'];
+        $this->monitoring = $state['monitoring'];
+        $this->mockRevision = $state['mock_revision'];
+        $this->mockClockTick = $state['mock_clock_tick'];
     }
 
     /** @return list<array<string, mixed>> */
@@ -176,6 +220,7 @@ final class MockMediaEngineClient implements ChannelMonitoringSource, MediaEngin
         ];
         $this->monitoring[$channelId]['recording_state'] = 'accepted';
         $this->monitoring[$channelId]['recording_session_id'] = $operation->sessionId;
+        $this->monitoring[$channelId]['recording_event_id'] = $eventId;
         $this->monitoring[$channelId]['original_timeline_id'] = 'mock-original-'.$operation->sessionId;
         $this->monitoring[$channelId]['proxy_generation_id'] = 'mock-proxy-generation-'.$operation->sessionId.'-'.(++$this->mockRevision);
         $this->touchMonitoring($channelId);
@@ -240,19 +285,33 @@ final class MockMediaEngineClient implements ChannelMonitoringSource, MediaEngin
             $this->channels[$operation->channelId]['state'] = 'running';
         } elseif ($action === 'start-recording') {
             $this->recordings[$operation->sessionId]['state'] = $successful ? 'recording' : 'failed';
-            $this->monitoring[$operation->channelId]['recording_state'] = $successful ? 'recording' : 'failed';
-            $this->touchMonitoring($operation->channelId);
+            if ($this->monitoring[$operation->channelId]['recording_session_id'] === $operation->sessionId) {
+                $this->monitoring[$operation->channelId]['recording_state'] = $successful ? 'recording' : 'failed';
+                if (! $successful) {
+                    $this->clearMonitoringSession($operation->channelId);
+                }
+                $this->touchMonitoring($operation->channelId);
+            }
         } elseif ($successful && $action === 'stop-recording') {
             $this->recordings[$operation->sessionId]['state'] = 'completed';
-            $this->monitoring[$operation->channelId]['recording_state'] = 'inactive';
-            $this->monitoring[$operation->channelId]['recording_session_id'] = null;
-            $this->monitoring[$operation->channelId]['original_timeline_id'] = null;
-            $this->monitoring[$operation->channelId]['proxy_generation_id'] = null;
-            $this->monitoring[$operation->channelId]['proxy_dvr_available'] = false;
-            $this->touchMonitoring($operation->channelId);
+            if ($this->monitoring[$operation->channelId]['recording_session_id'] === $operation->sessionId) {
+                $this->monitoring[$operation->channelId]['recording_state'] = 'inactive';
+                $this->clearMonitoringSession($operation->channelId);
+                $this->touchMonitoring($operation->channelId);
+            }
         }
 
         return $result;
+    }
+
+    private function clearMonitoringSession(string $channelId): void
+    {
+        $this->monitoring[$channelId]['recording_session_id'] = null;
+        $this->monitoring[$channelId]['recording_event_id'] = null;
+        $this->monitoring[$channelId]['original_timeline_id'] = null;
+        $this->monitoring[$channelId]['proxy_generation_id'] = null;
+        $this->monitoring[$channelId]['proxy_live_available'] = false;
+        $this->monitoring[$channelId]['proxy_dvr_available'] = false;
     }
 
     private function accept(string $action, string $channelId, ?string $subject, string $idempotencyKey, string $revision = ''): MediaEngineOperation

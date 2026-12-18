@@ -58,4 +58,47 @@ class MockChannelMonitoringTest extends TestCase
         $this->expectException(\RuntimeException::class);
         (new MockMediaEngineClient)->restartProxyGeneration('channel-b');
     }
+
+    public function test_late_stop_for_old_session_preserves_new_session(): void
+    {
+        $client = new MockMediaEngineClient;
+        $start = $client->startChannel('channel-a', 'start', '1');
+        $client->completeOperation($start->id);
+        $old = $client->startRecording('channel-a', 'event-a', 'record-a');
+        $client->completeOperation($old->id);
+        $firstStop = $client->stopRecording($old->sessionId, 'stop-a-1');
+        $lateStop = $client->stopRecording($old->sessionId, 'stop-a-2');
+        $client->completeOperation($firstStop->id);
+        $new = $client->startRecording('channel-a', 'event-b', 'record-b');
+        $client->completeOperation($new->id);
+        $before = $client->monitoringChannels()[0];
+
+        $client->completeOperation($lateStop->id);
+        $after = $client->monitoringChannels()[0];
+
+        $this->assertSame('recording', $after['recording_state']);
+        $this->assertSame($new->sessionId, $after['recording_session_id']);
+        $this->assertSame($before['original_timeline_id'], $after['original_timeline_id']);
+        $this->assertSame($before['proxy_generation_id'], $after['proxy_generation_id']);
+    }
+
+    public function test_failed_start_clears_session_identity_and_allows_retry(): void
+    {
+        $client = new MockMediaEngineClient;
+        $start = $client->startChannel('channel-a', 'start', '1');
+        $client->completeOperation($start->id);
+        $failed = $client->startRecording('channel-a', 'event-a', 'failed-record');
+
+        $client->completeOperation($failed->id, false);
+        $snapshot = $client->monitoringChannels()[0];
+
+        $this->assertSame('failed', $snapshot['recording_state']);
+        $this->assertNull($snapshot['recording_session_id']);
+        $this->assertNull($snapshot['original_timeline_id']);
+        $this->assertFalse($snapshot['proxy_dvr_available']);
+
+        $retry = $client->startRecording('channel-a', 'event-a', 'retry-record');
+        $client->completeOperation($retry->id);
+        $this->assertSame($retry->sessionId, $client->monitoringChannels()[0]['recording_session_id']);
+    }
 }
