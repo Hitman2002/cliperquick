@@ -60,4 +60,16 @@ class MediaEngineReservationTest extends TestCase
         $this->assertSame($assignment->id, $session->assignment->id);
         $this->assertNotSame($assignment->channel_id, $session->external_session_id);
     }
+
+    public function test_active_assignment_rejects_a_second_concurrent_recording(): void
+    {
+        $event = Event::factory()->create();
+        $service = new ChannelReservationService;
+        $assignment = $service->reserve($event->id, 'channel-a');
+        $first = $service->attachRecording($assignment, 'session-a', 'operation-a');
+
+        $this->assertSame('session-a', $first->external_session_id);
+        $this->expectException(\RuntimeException::class);
+        $service->attachRecording($assignment, 'session-b', 'operation-b');
+    }
 }

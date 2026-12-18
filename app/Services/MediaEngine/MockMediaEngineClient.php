@@ -2,7 +2,7 @@
 
 namespace App\Services\MediaEngine;
 
-final class MockMediaEngineClient implements MediaEngineClientInterface
+final class MockMediaEngineClient implements ChannelMonitoringSource, MediaEngineClientInterface
 {
     /** @var array<string, array{id: string, state: string, revision: string}> */
     private array $channels = [];
@@ -21,11 +21,129 @@ final class MockMediaEngineClient implements MediaEngineClientInterface
 
     private bool $available = true;
 
+    /** @var array<string, array<string, mixed>> */
+    private array $monitoring = [];
+
+    private int $mockRevision = 0;
+
+    private int $mockClockTick = 0;
+
     public function __construct()
     {
-        foreach (['channel-a', 'channel-b'] as $channelId) {
+        foreach (range('a', 'j') as $index => $letter) {
+            $channelId = 'channel-'.$letter;
             $this->channels[$channelId] = ['id' => $channelId, 'state' => 'idle', 'revision' => '1'];
+            $this->monitoring[$channelId] = [
+                'id' => $channelId,
+                'name' => 'Mock Channel '.($index + 1),
+                'signal_state' => ['online', 'offline', 'waiting', 'reconnecting', 'error'][$index % 5],
+                'recording_state' => 'inactive',
+                'recording_session_id' => null,
+                'recording_event_id' => null,
+                'original_timeline_id' => null,
+                'proxy_generation_id' => null,
+                'proxy_live_available' => false,
+                'proxy_dvr_available' => false,
+                'bitrate_kbps' => null,
+                'fps' => null,
+                'resolution' => null,
+                'audio_channels' => null,
+                'audio_levels' => null,
+                'rtt_ms' => null,
+                'packet_loss_percent' => null,
+                'warnings' => [],
+                'updated_at' => null,
+            ];
         }
+    }
+
+    /** @return array<string, mixed> */
+    public function exportState(): array
+    {
+        return [
+            'schema_version' => 1,
+            'channels' => $this->channels,
+            'recordings' => $this->recordings,
+            'operations' => array_map(fn (MediaEngineOperation $operation): array => [
+                'id' => $operation->id,
+                'state' => $operation->state,
+                'channel_id' => $operation->channelId,
+                'session_id' => $operation->sessionId,
+                'error' => $operation->error,
+            ], $this->operations),
+            'requests' => $this->requests,
+            'actions' => $this->actions,
+            'available' => $this->available,
+            'monitoring' => $this->monitoring,
+            'mock_revision' => $this->mockRevision,
+            'mock_clock_tick' => $this->mockClockTick,
+        ];
+    }
+
+    /** @param array<string, mixed> $state */
+    public function restoreState(array $state): void
+    {
+        if (($state['schema_version'] ?? null) !== 1 || count($state['channels'] ?? []) !== 10) {
+            throw new \RuntimeException('Mock Media Engine state is invalid.');
+        }
+
+        $this->channels = $state['channels'];
+        $this->recordings = $state['recordings'];
+        $this->operations = array_map(fn (array $operation): MediaEngineOperation => new MediaEngineOperation(
+            $operation['id'], $operation['state'], $operation['channel_id'], $operation['session_id'], $operation['error'],
+        ), $state['operations']);
+        $this->requests = $state['requests'];
+        $this->actions = $state['actions'];
+        $this->available = $state['available'];
+        $this->monitoring = $state['monitoring'];
+        $this->mockRevision = $state['mock_revision'];
+        $this->mockClockTick = $state['mock_clock_tick'];
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function monitoringChannels(): array
+    {
+        $this->assertAvailable();
+
+        return array_values($this->monitoring);
+    }
+
+    public function setSignalState(string $channelId, string $state): void
+    {
+        $this->channel($channelId);
+        if (! in_array($state, ['online', 'offline', 'waiting', 'reconnecting', 'error'], true)) {
+            throw new \InvalidArgumentException('Unknown signal state.');
+        }
+
+        $this->monitoring[$channelId]['signal_state'] = $state;
+        $this->touchMonitoring($channelId);
+    }
+
+    public function setProxyAvailability(string $channelId, bool $live, bool $dvr): void
+    {
+        $this->channel($channelId);
+        $this->monitoring[$channelId]['proxy_live_available'] = $live;
+        $this->monitoring[$channelId]['proxy_dvr_available'] = $dvr;
+        $this->touchMonitoring($channelId);
+    }
+
+    public function restartProxyGeneration(string $channelId): void
+    {
+        $this->channel($channelId);
+        $sessionId = $this->monitoring[$channelId]['recording_session_id'];
+        if ($sessionId === null) {
+            throw new \RuntimeException('No recording session for proxy restart.');
+        }
+
+        $this->monitoring[$channelId]['proxy_generation_id'] = 'mock-proxy-generation-'.$sessionId.'-'.(++$this->mockRevision);
+        $this->touchMonitoring($channelId);
+    }
+
+    private function touchMonitoring(string $channelId): void
+    {
+        $this->monitoring[$channelId]['updated_at'] = (new \DateTimeImmutable('2026-12-17T12:00:00Z'))
+            ->modify('+'.(++$this->mockClockTick).' seconds')
+            ->format('Y-m-d\TH:i:s\Z');
     }
 
     public function setAvailable(bool $available): void
@@ -100,6 +218,12 @@ final class MockMediaEngineClient implements MediaEngineClientInterface
             'event_id' => $eventId,
             'state' => 'accepted',
         ];
+        $this->monitoring[$channelId]['recording_state'] = 'accepted';
+        $this->monitoring[$channelId]['recording_session_id'] = $operation->sessionId;
+        $this->monitoring[$channelId]['recording_event_id'] = $eventId;
+        $this->monitoring[$channelId]['original_timeline_id'] = 'mock-original-'.$operation->sessionId;
+        $this->monitoring[$channelId]['proxy_generation_id'] = 'mock-proxy-generation-'.$operation->sessionId.'-'.(++$this->mockRevision);
+        $this->touchMonitoring($channelId);
 
         return $operation;
     }
@@ -161,11 +285,33 @@ final class MockMediaEngineClient implements MediaEngineClientInterface
             $this->channels[$operation->channelId]['state'] = 'running';
         } elseif ($action === 'start-recording') {
             $this->recordings[$operation->sessionId]['state'] = $successful ? 'recording' : 'failed';
+            if ($this->monitoring[$operation->channelId]['recording_session_id'] === $operation->sessionId) {
+                $this->monitoring[$operation->channelId]['recording_state'] = $successful ? 'recording' : 'failed';
+                if (! $successful) {
+                    $this->clearMonitoringSession($operation->channelId);
+                }
+                $this->touchMonitoring($operation->channelId);
+            }
         } elseif ($successful && $action === 'stop-recording') {
             $this->recordings[$operation->sessionId]['state'] = 'completed';
+            if ($this->monitoring[$operation->channelId]['recording_session_id'] === $operation->sessionId) {
+                $this->monitoring[$operation->channelId]['recording_state'] = 'inactive';
+                $this->clearMonitoringSession($operation->channelId);
+                $this->touchMonitoring($operation->channelId);
+            }
         }
 
         return $result;
+    }
+
+    private function clearMonitoringSession(string $channelId): void
+    {
+        $this->monitoring[$channelId]['recording_session_id'] = null;
+        $this->monitoring[$channelId]['recording_event_id'] = null;
+        $this->monitoring[$channelId]['original_timeline_id'] = null;
+        $this->monitoring[$channelId]['proxy_generation_id'] = null;
+        $this->monitoring[$channelId]['proxy_live_available'] = false;
+        $this->monitoring[$channelId]['proxy_dvr_available'] = false;
     }
 
     private function accept(string $action, string $channelId, ?string $subject, string $idempotencyKey, string $revision = ''): MediaEngineOperation

@@ -25,10 +25,20 @@ final class ChannelReservationService
 
     public function attachRecording(MediaEngineAssignment $assignment, string $sessionId, string $operationId): MediaEngineRecordingSession
     {
+        if ($sessionId === '' || $operationId === '') {
+            throw new \InvalidArgumentException('Session and operation IDs are required.');
+        }
+
         return DB::transaction(function () use ($assignment, $sessionId, $operationId): MediaEngineRecordingSession {
             $locked = MediaEngineAssignment::query()->lockForUpdate()->findOrFail($assignment->id);
-            if ($locked->released_at !== null) {
+            if ($locked->released_at !== null
+                || $locked->active_channel_key !== $locked->channel_id
+                || $locked->active_event_id !== $locked->event_id) {
                 throw new \RuntimeException('Cannot attach recording to a released channel.');
+            }
+
+            if ($locked->recordingSessions()->whereIn('status', ['accepted', 'recording'])->whereNull('stopped_at')->exists()) {
+                throw new \RuntimeException('Channel assignment already has an active recording.');
             }
 
             return $locked->recordingSessions()->create([
