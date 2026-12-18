@@ -1,0 +1,66 @@
+name: Develop QA
+
+on:
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: develop-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  application:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ':memory:'
+      MEDIA_ENGINE_DRIVER: mock
+      MEDIA_ENGINE_LONG_FIXTURE: ${{ github.workspace }}/storage/app/media-engine-validation-ci
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite, sqlite3, gd
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install isolated test dependencies
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          npm ci
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          touch .env
+      - name: Build frontend
+        run: npm run build
+      - name: Check clean SQLite migrations
+        run: php artisan migrate:fresh --database=sqlite --no-interaction
+      - name: Generate synthetic Media Engine fixture
+        run: python3 tests/generate_media_engine_signal.py storage/app/media-engine-validation-ci
+      - name: Full PHP suite
+        run: php artisan test --compact --no-ansi
+      - name: All Node tests
+        if: success() || failure()
+        run: node --test --test-timeout=5000 tests/Js/*.test.js tests/Unit/*.test.js
+      - name: Focused Media Engine PHP tests
+        if: success() || failure()
+        run: |
+          vendor/bin/phpunit tests/Unit/MediaEngineClientTest.php
+          vendor/bin/phpunit tests/Feature/MediaEngineReservationTest.php
+          vendor/bin/phpunit tests/Feature/MediaEngineProxyOriginalExportTest.php
+          vendor/bin/phpunit tests/Feature/MediaEngineLongSignalTest.php
+          vendor/bin/phpunit tests/Feature/ClipArchiveCopyTest.php
+      - name: Media Engine HTTP fixture tests
+        if: success() || failure()
+        run: python3 tests/test_media_engine_http_fixture.py

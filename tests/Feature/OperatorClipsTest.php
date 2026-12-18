@@ -276,7 +276,7 @@ class OperatorClipsTest extends TestCase
             $archivedPath = "approved-clips/{$event->id}/123e4567-e89b-12d3-a456-426614174000.mp4";
             $this->mock(ClipArchiveService::class, function ($mock) use ($archivedPath): void {
                 $mock->shouldReceive('archiveRemoteMp4')->once()
-                    ->withArgs(fn ($event, $url, $start, $end) => $url === 'https://example.com/recording.mp4' && $start === 42 && $end === 60)
+                    ->withArgs(fn ($event, $url, $start, $end) => $url === 'https://example.com/recording.mp4' && $start === 42.0 && $end === 60.0)
                     ->andReturnUsing(function () use ($archivedPath): string {
                         Storage::disk('local')->put($archivedPath, 'mp4 data');
 
@@ -620,7 +620,7 @@ class OperatorClipsTest extends TestCase
         ]);
         $this->mock(ClipArchiveService::class, function ($mock): void {
             $mock->shouldReceive('archiveRemoteMp4')->once()
-                ->withArgs(fn ($event, $url, $start, $end) => $url === 'https://example.com/full-match.mp4' && $start === 42 && $end === 60)
+                ->withArgs(fn ($event, $url, $start, $end) => $url === 'https://example.com/full-match.mp4' && $start === 42.0 && $end === 60.0)
                 ->andReturn('approved-clips/1/123e4567-e89b-12d3-a456-426614174000.mp4');
         });
         $originalOccurredAt = $clip->occurred_at->toDateTimeString();

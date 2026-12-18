@@ -75,7 +75,7 @@ class User extends Authenticatable
 
     public function hasEventRestriction(): bool
     {
-        return in_array($this->role, ['operator', 'stream_operator'], true)
+        return in_array($this->role, ['operator', 'live_manager', 'stream_operator'], true)
             || $this->allowed_event_id !== null
             || $this->assignedEvents()->exists();
     }

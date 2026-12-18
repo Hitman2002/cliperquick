@@ -151,7 +151,7 @@ class StreamcutHlsArchiveTest extends TestCase
             $this->assertTrue(Storage::disk('local')->exists($clip->posterPath()));
             $this->get(route('operator.clips.poster', $clip))->assertRedirect('/login');
             $this->get(route('operator.clips.video.hls', [$clip, 'index.m3u8']))->assertRedirect('/login');
-            $this->actingAs(User::factory()->create(['role' => 'operator']))
+            $this->actingAs(User::factory()->create(['role' => 'operator', 'allowed_event_id' => $event->id]))
                 ->get(route('operator.clips.poster', $clip))
                 ->assertOk()->assertHeader('Content-Type', 'image/jpeg');
             $this->get(route('operator.clips.video.hls', [$clip, 'index.m3u8']))

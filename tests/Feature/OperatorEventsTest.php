@@ -418,7 +418,7 @@ class OperatorEventsTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
         $event = Event::factory()->create();
 
-        $this->actingAs($admin)->get(route('admin'))
+        $this->actingAs($admin)->get(route('admin.events.create'))
             ->assertOk()
             ->assertSee($event->home_team)
             ->assertSee('Sačuvaj izvor');

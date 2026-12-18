@@ -93,7 +93,7 @@ class Clip extends Model
     protected function visibleTo(Builder $query, User $user): void
     {
         $allowedEventIds = $user->allowedEventIds();
-        if ($allowedEventIds !== [] || in_array($user->role, ['operator', 'stream_operator'], true)) {
+        if ($user->hasEventRestriction()) {
             $query->whereIn('event_id', $allowedEventIds);
         }
     }
