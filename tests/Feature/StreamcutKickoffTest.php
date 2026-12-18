@@ -28,6 +28,7 @@ class StreamcutKickoffTest extends TestCase
         Http::fake(['https://engine.example.test/jobs/*/kickoff' => Http::response('', 204)]);
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['streamcut_start_job_id' => '0123456789abcdef']);
+        $operator->assignedEvents()->attach($event);
 
         $this->actingAs($operator)->post(route('operator.events.streamcut-kickoff', $event), [
             'period' => 1,
@@ -58,6 +59,7 @@ class StreamcutKickoffTest extends TestCase
         Http::fake(['https://engine.example.test/jobs/*/kickoff' => Http::response('', 204)]);
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['streamcut_start_job_id' => '0123456789abcdef']);
+        $operator->assignedEvents()->attach($event);
         $this->actingAs($operator)->postJson(route('operator.events.streamcut-kickoff', $event), [
             'period' => 1,
             'frame_utc' => '2026-11-01T21:05:00.000Z',
@@ -85,6 +87,7 @@ class StreamcutKickoffTest extends TestCase
         Http::fake();
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['streamcut_start_job_id' => '0123456789abcdef']);
+        $operator->assignedEvents()->attach($event);
 
         $this->actingAs($operator)->postJson(route('operator.events.streamcut-kickoff', $event), [
             'period' => 2,
@@ -101,6 +104,7 @@ class StreamcutKickoffTest extends TestCase
             'stream_url' => 'https://video.example.test/live.m3u8',
             'streamcut_start_job_id' => '0123456789abcdef',
         ]);
+        $operator->assignedEvents()->attach($event);
 
         $this->actingAs($operator)->get(route('operator.events.show', $event))
             ->assertOk()
@@ -125,6 +129,7 @@ class StreamcutKickoffTest extends TestCase
         Http::fake(['https://engine.example.test/jobs/*/kickoff' => Http::response(['error' => 'unavailable'], 503)]);
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create();
+        $operator->assignedEvents()->attach($event);
 
         $this->actingAs($operator)->post(route('operator.events.streamcut-kickoff', $event), [
             'period' => 1,

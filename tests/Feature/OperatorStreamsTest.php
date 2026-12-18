@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Event;
 use App\Models\Stream;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -33,19 +34,18 @@ class OperatorStreamsTest extends TestCase
             ->assertSee('data-hls-url="'.$stream->url.'"', false);
     }
 
-    public function test_new_workspace_roles_can_add_streams(): void
+    public function test_stream_operator_can_add_stream_but_live_manager_cannot(): void
     {
-        foreach (['live_manager', 'stream_operator'] as $role) {
-            $user = User::factory()->create(['role' => $role]);
+        $streamOperator = User::factory()->create(['role' => 'stream_operator']);
+        $liveManager = User::factory()->create(['role' => 'live_manager']);
+        $streamData = ['name' => 'Test stream', 'protocol' => 'hls', 'url' => 'https://example.test/live.m3u8'];
 
-            $this->actingAs($user)->post(route('operator.streams.store'), [
-                'name' => "{$role} stream",
-                'protocol' => 'hls',
-                'url' => 'https://example.test/live.m3u8',
-            ])->assertRedirect(route('operator.workspace', ['section' => 'streams']));
+        $this->actingAs($streamOperator)->post(route('operator.streams.store'), $streamData)
+            ->assertRedirect(route('operator.workspace', ['section' => 'streams']));
+        $this->actingAs($liveManager)->post(route('operator.streams.store'), $streamData)->assertNotFound();
 
-            $this->assertDatabaseHas('streams', ['user_id' => $user->id, 'name' => "{$role} stream"]);
-        }
+        $this->assertDatabaseCount('streams', 1);
+        $this->assertDatabaseHas('streams', ['user_id' => $streamOperator->id, 'name' => 'Test stream']);
     }
 
     public function test_live_manager_sees_four_monitor_slots_with_only_own_playable_streams(): void
@@ -53,7 +53,8 @@ class OperatorStreamsTest extends TestCase
         $liveManager = User::factory()->create(['role' => 'live_manager']);
         $otherUser = User::factory()->create(['role' => 'operator']);
 
-        Stream::query()->create(['user_id' => $liveManager->id, 'name' => 'Glavni prenos', 'protocol' => 'hls', 'url' => 'https://example.test/live.m3u8']);
+        $event = Event::factory()->create(['stream_url' => 'https://example.test/live.m3u8']);
+        $liveManager->liveMonitoringEvents()->attach($event, ['slot' => 1]);
         Stream::query()->create(['user_id' => $liveManager->id, 'name' => 'RTSP izvor', 'protocol' => 'rtsp', 'url' => 'rtsp://example.test/live']);
         Stream::query()->create(['user_id' => $otherUser->id, 'name' => 'Tuđi prenos', 'protocol' => 'hls', 'url' => 'https://example.test/other.m3u8']);
 

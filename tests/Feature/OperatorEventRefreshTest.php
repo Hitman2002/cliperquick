@@ -24,6 +24,7 @@ class OperatorEventRefreshTest extends TestCase
             ->assertDontSee('id="operator-shell"', false);
 
         $event = Event::factory()->create(['competition' => 'New event league']);
+        $operator->assignedEvents()->attach($event);
 
         $this->get('/operator/events', ['X-Events-Refresh' => 'true'])
             ->assertOk()
@@ -40,12 +41,13 @@ class OperatorEventRefreshTest extends TestCase
     {
         Http::fake();
         $operator = User::factory()->create(['role' => 'operator']);
-        Event::factory()->count(24)->create([
+        $matchingEvents = Event::factory()->count(24)->create([
             'home_team' => 'Spain', 'competition' => 'Earlier matching league', 'kickoff_at' => '2026-11-02 12:00:00',
         ]);
         $event = Event::factory()->create([
             'home_team' => 'Spain', 'competition' => 'Target league', 'kickoff_at' => '2026-11-10 12:00:00',
         ]);
+        $operator->assignedEvents()->attach($matchingEvents->push($event));
         Event::factory()->create([
             'home_team' => 'France', 'away_team' => 'Germany', 'competition' => 'Wrong team league', 'kickoff_at' => '2026-11-09 12:00:00',
         ]);
@@ -90,6 +92,7 @@ class OperatorEventRefreshTest extends TestCase
         Http::fake();
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['competition' => 'Original league']);
+        $operator->assignedEvents()->attach($event);
         $initialResponse = $this->actingAs($operator)->get('/operator/events', ['X-Events-Refresh' => 'true']);
         $initialResponse->assertOk()->assertSee('Original league');
         preg_match('/data-events-version="([^"]+)"/', $initialResponse->getContent(), $version);
@@ -119,11 +122,11 @@ class OperatorEventRefreshTest extends TestCase
         $this->get('/operator/events', ['X-Events-Refresh' => 'true'])->assertRedirect('/login');
     }
 
-    public function test_admin_cannot_refresh_operator_events(): void
+    public function test_admin_can_refresh_event_list(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'admin']))
             ->get('/operator/events', ['X-Events-Refresh' => 'true'])
-            ->assertForbidden();
+            ->assertOk();
     }
 
     public function test_refresh_header_on_other_sections_returns_the_full_page(): void

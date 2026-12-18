@@ -43,7 +43,8 @@ class AuthController extends Controller
 
         return redirect()->route(
             $request->user()->isWorkspaceUser() ? 'operator.workspace' : 'dashboard',
-            $request->user()->isWorkspaceUser() ? ['section' => 'events'] : [],
+            $request->user()->isWorkspaceUser()
+                ? ['section' => $request->user()->role === 'live_manager' ? 'live-monitoring' : 'events'] : [],
         );
     }
 

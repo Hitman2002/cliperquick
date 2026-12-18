@@ -42,7 +42,7 @@ class OperatorStorageTest extends TestCase
 
         $filteredUrl = '/operator/storage-box?from=2026-11-01&to=2026-11-30&team=Spain&sort=newest';
 
-        $this->actingAsAssignedOperator($operator)->get($filteredUrl, ['X-Storage-Refresh' => 'true'])
+        $this->actingAsAssignedOperator($operator, $recentEvents->push($olderEvent))->get($filteredUrl, ['X-Storage-Refresh' => 'true'])
             ->assertOk()
             ->assertSee('Prikazano 12 od 13 događaja')
             ->assertSee('data-storage-load-more', false)
@@ -71,7 +71,7 @@ class OperatorStorageTest extends TestCase
         $clip = Clip::factory()->for($event)->create(['status' => ClipStatus::Approved]);
         $clip->update(['video_path' => "final_highlights/events/event-{$event->id}/clip-{$clip->id}/final-0123456789abcdef.mp4"]);
 
-        $this->actingAsAssignedOperator($operator)->get(route('operator.storage.show', $event))
+        $this->actingAsAssignedOperator($operator, $event)->get(route('operator.storage.show', $event))
             ->assertOk()
             ->assertSee('Pusti klip')
             ->assertSee(route('operator.clips.video', $clip))
@@ -90,7 +90,7 @@ class OperatorStorageTest extends TestCase
             'team_name' => 'Newcastle United',
         ]);
 
-        $this->actingAsAssignedOperator($operator)->get(route('operator.workspace', ['section' => 'clipers-combo']))
+        $this->actingAsAssignedOperator($operator, $event)->get(route('operator.workspace', ['section' => 'clipers-combo']))
             ->assertOk()->assertSee('Joelinton');
         $this->get(route('operator.workspace', ['section' => 'storage-box']))
             ->assertOk()->assertDontSee('Crystal Palace – Newcastle United');
@@ -129,7 +129,7 @@ class OperatorStorageTest extends TestCase
         ]);
         Storage::disk('local')->put($replay->video_path, '#EXTM3U');
 
-        $this->actingAsAssignedOperator($operator)->get(route('operator.storage.show', $event))
+        $this->actingAsAssignedOperator($operator, $event)->get(route('operator.storage.show', $event))
             ->assertOk()
             ->assertSee('Approved Player')
             ->assertSee('Replay Player')

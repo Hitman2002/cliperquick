@@ -45,6 +45,7 @@ class StreamcutContextTest extends TestCase
             'fine_cut_before_seconds' => 20, 'fine_cut_after_seconds' => 20,
             'stream_url' => 'http://127.0.0.1:8000/live-preview/test/index.m3u8',
         ]);
+        $operator->assignedEvents()->attach($event);
         $oldPath = 'approved-clips/'.$event->id.'/11111111-1111-4111-8111-111111111111.mp4';
         $contextPath = 'approved-clips/'.$event->id.'/22222222-2222-4222-8222-222222222222/index.m3u8';
         $finalPath = 'approved-clips/'.$event->id.'/33333333-3333-4333-8333-333333333333.mp4';

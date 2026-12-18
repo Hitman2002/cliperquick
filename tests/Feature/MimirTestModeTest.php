@@ -31,10 +31,10 @@ class MimirTestModeTest extends TestCase
         $this->withToken(config('services.mimir.api_key'));
     }
 
-    public function test_settings_show_disabled_mode_and_operator_can_enable_it(): void
+    public function test_settings_show_disabled_mode_and_admin_can_enable_it(): void
     {
         config(['services.mimir.processed_url' => 'https://mimir.example.test/processed']);
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'admin']);
         $this->actingAs($operator)->get('/operator/settings')->assertOk()
             ->assertSee('Uključi test režim')->assertSee('Settings');
 
@@ -45,11 +45,11 @@ class MimirTestModeTest extends TestCase
         $this->get('/operator/settings')->assertOk()->assertSee('Isključi test režim');
     }
 
-    public function test_operator_can_disable_mode_even_when_api_url_is_missing(): void
+    public function test_admin_can_disable_mode_even_when_api_url_is_missing(): void
     {
         app(MimirTestMode::class)->setEnabled(true);
         config(['services.mimir.processed_url' => null]);
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($operator)->patch('/operator/settings/mimir-test-mode', ['enabled' => '0'])
             ->assertRedirect('/operator/settings');
@@ -64,18 +64,18 @@ class MimirTestModeTest extends TestCase
         $this->assertDatabaseHas('mimir_test_settings', ['id' => 1, 'enabled' => false]);
     }
 
-    public function test_non_operator_cannot_change_global_mode(): void
+    public function test_operator_cannot_change_global_mode(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = User::factory()->create(['role' => 'operator']);
 
-        $this->actingAs($admin)->patchJson('/operator/settings/mimir-test-mode', ['enabled' => true])->assertForbidden();
+        $this->actingAs($admin)->patchJson('/operator/settings/mimir-test-mode', ['enabled' => true])->assertNotFound();
 
         $this->assertDatabaseHas('mimir_test_settings', ['id' => 1, 'enabled' => false]);
     }
 
     public function test_invalid_toggle_returns_422_without_changing_mode(): void
     {
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($operator)->patchJson('/operator/settings/mimir-test-mode', ['enabled' => 'yes'])
             ->assertUnprocessable()->assertJsonValidationErrors('enabled');
@@ -86,7 +86,7 @@ class MimirTestModeTest extends TestCase
     public function test_missing_api_url_prevents_enabling_mode_with_422(): void
     {
         config(['services.mimir.processed_url' => null]);
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($operator)->patchJson('/operator/settings/mimir-test-mode', ['enabled' => true])
             ->assertUnprocessable()->assertJsonValidationErrors('enabled');
@@ -166,7 +166,7 @@ class MimirTestModeTest extends TestCase
 
         Http::assertSentCount(20);
 
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'admin']);
         $this->actingAs($operator)->get('/operator/settings')->assertOk()->assertSee('Poslato 20/20');
     }
 

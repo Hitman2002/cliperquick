@@ -115,4 +115,74 @@ class OperatorEventAccessTest extends TestCase
         $this->get(route('operator.events.show', $firstEvent))->assertNotFound();
         $this->get(route('operator.events.show', $secondEvent))->assertNotFound();
     }
+
+    public function test_live_monitor_assignment_does_not_grant_event_editor_or_clip_permissions(): void
+    {
+        Http::fake();
+
+        $monitoredEvent = Event::factory()->create(['stream_url' => 'https://example.test/assigned.m3u8']);
+        $otherEvent = Event::factory()->create(['stream_url' => 'https://example.test/other.m3u8']);
+        $monitoredClip = Clip::factory()->for($monitoredEvent)->create(['status' => ClipStatus::Pending]);
+        $otherClip = Clip::factory()->for($otherEvent)->create(['status' => ClipStatus::Pending]);
+        $manager = User::factory()->create(['role' => 'live_manager']);
+        $manager->assignedEvents()->attach($otherEvent);
+        $manager->liveMonitoringEvents()->attach($monitoredEvent, ['slot' => 1]);
+
+        $this->actingAs($manager)->get(route('operator.workspace', ['section' => 'live-monitoring']))
+            ->assertOk()
+            ->assertSee('assigned.m3u8')
+            ->assertDontSee('other.m3u8');
+        $this->get(route('operator.live-monitoring.clips'))
+            ->assertOk()
+            ->assertJsonCount(1, 'clips')
+            ->assertJsonPath('clips.0.eventId', $monitoredEvent->id);
+        $this->get(route('operator.workspace', ['section' => 'events']))->assertNotFound();
+        $this->get(route('operator.workspace', ['section' => 'clipers-combo']))->assertNotFound();
+
+        foreach ([$monitoredEvent, $otherEvent] as $event) {
+            $this->get(route('operator.events.show', $event))->assertNotFound();
+            $this->get(route('operator.events.edit', $event))->assertNotFound();
+            $this->get(route('operator.events.recording', $event))->assertNotFound();
+            $this->get(route('operator.storage.show', $event))->assertNotFound();
+            $this->patch(route('operator.events.update', $event), [])->assertNotFound();
+            $this->post(route('operator.events.clips.store', $event), [])->assertNotFound();
+        }
+
+        foreach ([$monitoredClip, $otherClip] as $clip) {
+            $this->get(route('operator.clips.show', $clip))->assertNotFound();
+            $this->get(route('operator.clips.video', $clip))->assertNotFound();
+            $this->get(route('operator.clips.poster', $clip))->assertNotFound();
+            $this->patch(route('operator.clips.update', $clip), [])->assertNotFound();
+            $this->patch(route('operator.clips.approve', $clip))->assertNotFound();
+            $this->patch(route('operator.clips.decline', $clip))->assertNotFound();
+            $this->delete(route('operator.clips.destroy', $clip))->assertNotFound();
+        }
+
+        $this->post(route('operator.events.store'), [])->assertNotFound();
+        $this->post(route('operator.streams.store'), [])->assertNotFound();
+        $this->get(route('operator.workspace', ['section' => 'settings']))->assertNotFound();
+        $this->assertDatabaseCount('events', 2);
+        $this->assertDatabaseCount('clips', 2);
+    }
+
+    public function test_company_membership_does_not_transfer_event_access_to_live_manager(): void
+    {
+        $event = Event::factory()->create();
+        $operator = User::factory()->create(['role' => 'operator', 'allowed_event_id' => $event->id]);
+        $manager = User::factory()->create(['role' => 'live_manager', 'company_id' => $operator->company_id]);
+
+        $this->actingAs($manager)->get(route('operator.events.show', $event))->assertNotFound();
+    }
+
+    public function test_expired_live_manager_cannot_read_monitoring_data(): void
+    {
+        $event = Event::factory()->create();
+        $manager = User::factory()->create(['role' => 'live_manager', 'permission_ends_at' => now()->subDay()]);
+        $manager->liveMonitoringEvents()->attach($event, ['slot' => 1]);
+
+        $this->actingAs($manager)->get(route('operator.workspace', ['section' => 'live-monitoring']))
+            ->assertRedirect(route('login'));
+        $this->actingAs($manager)->get(route('operator.live-monitoring.clips'))
+            ->assertRedirect(route('login'));
+    }
 }

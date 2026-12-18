@@ -37,6 +37,6 @@ class SyncSrtDvrTest extends TestCase
 
     public function test_unknown_port_is_rejected_before_any_upload(): void
     {
-        $this->artisan('streamcut:sync-dvr', ['port' => 10025])->assertExitCode(1);
+        $this->artisan('streamcut:sync-dvr', ['port' => 10028])->assertExitCode(1);
     }
 }
