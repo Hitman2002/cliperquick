@@ -19,10 +19,10 @@ class BasketballClipsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_operator_can_create_basketball_without_football_api_records(): void
+    public function test_admin_can_create_basketball_without_football_api_records(): void
     {
         Http::fake();
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($operator)->post(route('operator.events.store'), [
             ...$this->eventData(),
@@ -59,7 +59,7 @@ class BasketballClipsTest extends TestCase
                 'short_name' => 'Crvena zvezda', 'abbreviation' => 'CZV',
             ]]),
         ]);
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($operator)->post(route('operator.events.store'), $this->eventData())
             ->assertSessionHasNoErrors()->assertRedirect();
@@ -106,7 +106,7 @@ class BasketballClipsTest extends TestCase
     #[TestWith(['away_team_name'])]
     public function test_basketball_requires_league_and_team_names(string $field): void
     {
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($operator)->post(route('operator.events.store'), [
             ...$this->eventData(),
@@ -118,7 +118,7 @@ class BasketballClipsTest extends TestCase
 
     public function test_basketball_rejects_the_same_home_and_away_team(): void
     {
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($operator)->post(route('operator.events.store'), [
             ...$this->eventData(),
@@ -130,7 +130,7 @@ class BasketballClipsTest extends TestCase
 
     public function test_unknown_sport_is_rejected(): void
     {
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($operator)->post(route('operator.events.store'), [
             ...$this->eventData(),
@@ -145,6 +145,7 @@ class BasketballClipsTest extends TestCase
         Http::fake();
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['sport' => Sport::Basketball]);
+        $operator->assignedEvents()->attach($event);
 
         $this->actingAs($operator)->patch(route('operator.events.update', $event), $this->eventData())
             ->assertSessionHasNoErrors()->assertRedirect(route('operator.events.show', $event));
@@ -162,6 +163,7 @@ class BasketballClipsTest extends TestCase
     {
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create();
+        $operator->assignedEvents()->attach($event);
 
         $this->actingAs($operator)->patch(route('operator.events.update', $event), $this->eventData())
             ->assertSessionHasErrors('sport');
@@ -181,6 +183,7 @@ class BasketballClipsTest extends TestCase
         Http::fake();
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['sport' => Sport::Basketball, 'stream_url' => 'https://video.example.test/live.m3u8']);
+        $operator->assignedEvents()->attach($event);
         $this->mock(ClipArchiveService::class, function (MockInterface $mock): void {
             $mock->shouldReceive('archive')->once()->andReturn('approved-clips/test.mp4');
         });
@@ -204,6 +207,7 @@ class BasketballClipsTest extends TestCase
     {
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['sport' => $sport, 'stream_url' => 'https://video.example.test/live.m3u8']);
+        $operator->assignedEvents()->attach($event);
 
         $this->actingAs($operator)->post(route('operator.events.clips.store', $event), [
             ...$this->clipData($event),
@@ -218,6 +222,7 @@ class BasketballClipsTest extends TestCase
         Http::fake();
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['sport' => Sport::Basketball]);
+        $operator->assignedEvents()->attach($event);
         $clip = Clip::factory()->for($event)->create(['type' => ClipType::Point, 'player_name' => null]);
 
         $this->actingAs($operator)->patch(route('operator.clips.update', $clip), [
@@ -245,6 +250,7 @@ class BasketballClipsTest extends TestCase
     {
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['sport' => $sport]);
+        $operator->assignedEvents()->attach($event);
         $clip = Clip::factory()->for($event)->create(['type' => $originalType, 'player_name' => null]);
 
         $this->actingAs($operator)->patch(route('operator.clips.update', $clip), [

@@ -64,6 +64,10 @@ class User extends Authenticatable
     /** @return array<int, int> */
     public function allowedEventIds(): array
     {
+        if ($this->role === 'live_manager') {
+            return [];
+        }
+
         $eventIds = $this->assignedEvents()->pluck('events.id')->map(fn ($id): int => (int) $id)->all();
 
         if ($this->allowed_event_id !== null) {
@@ -75,6 +79,10 @@ class User extends Authenticatable
 
     public function hasEventRestriction(): bool
     {
+        if ($this->role === 'admin') {
+            return false;
+        }
+
         return in_array($this->role, ['operator', 'live_manager', 'stream_operator'], true)
             || $this->allowed_event_id !== null
             || $this->assignedEvents()->exists();

@@ -8,7 +8,8 @@
     @else
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             @foreach ($events as $event)
-                <button type="button" data-assign-event data-event-id="{{ $event->id }}" aria-pressed="false" class="group relative flex min-w-0 select-none flex-col overflow-hidden rounded-2xl border border-[#5a466e] bg-[#120d1c]/95 text-left shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition hover:border-[#d5ff62]/70 hover:shadow-[0_0_22px_rgba(213,255,98,0.12)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d5ff62]">
+                <div class="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#5a466e] bg-[#120d1c]/95 shadow-[0_8px_24px_rgba(0,0,0,0.35)]">
+                <button type="button" data-assign-event data-event-id="{{ $event->id }}" aria-pressed="false" class="group relative flex min-w-0 flex-1 select-none flex-col text-left transition hover:border-[#d5ff62]/70 hover:shadow-[0_0_22px_rgba(213,255,98,0.12)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d5ff62]">
                     <x-event-poster :event="$event" size="sm" theme="neon" />
                     <span data-assignment-check class="absolute left-2 top-2 z-20 hidden size-6 items-center justify-center rounded-full border-2 border-[#171120] bg-[#d5ff62] text-sm font-black text-[#171321] shadow-md" aria-hidden="true">✓</span>
                     <span class="flex w-full flex-1 flex-col gap-2 border-t border-white/10 px-4 py-4">
@@ -21,6 +22,14 @@
                         </span>
                     </span>
                 </button>
+                <form method="POST" action="{{ route('admin.events.stream.update', $event) }}" class="space-y-2 border-t border-white/10 p-3">
+                    @csrf
+                    @method('PATCH')
+                    <label for="event-stream-{{ $event->id }}" class="block text-xs font-semibold text-[#bcb4ca]">HLS izvor</label>
+                    <input id="event-stream-{{ $event->id }}" name="stream_url" type="url" value="{{ $event->stream_url }}" placeholder="https://…/index.m3u8" class="w-full rounded-lg border border-[#5a466e] bg-[#241b32] px-3 py-2 text-xs text-white placeholder:text-[#9f92ae] focus:border-[#d5ff62] focus:outline-none">
+                    <button type="submit" class="rounded-lg border border-[#5a466e] px-3 py-2 text-xs font-semibold text-white hover:border-[#d5ff62]">Sačuvaj izvor</button>
+                </form>
+                </div>
             @endforeach
         </div>
         <div class="mt-5">{{ $events->links() }}</div>

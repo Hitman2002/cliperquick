@@ -236,6 +236,7 @@ class StreamcutCallbackTest extends TestCase
         $this->assertTrue($replayClip->is_replay);
         $this->assertSame('approved-clips/'.$event->id.'/replay/index.m3u8', $replayClip->video_path);
         $operator = User::factory()->create(['role' => 'operator']);
+        $operator->assignedEvents()->attach($event);
         Http::fake(['*' => Http::response(['data' => []])]);
 
         $this->actingAs($operator)->get(route('operator.workspace', ['section' => 'clipers-combo']))

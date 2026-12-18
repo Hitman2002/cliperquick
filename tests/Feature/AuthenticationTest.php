@@ -70,17 +70,18 @@ class AuthenticationTest extends TestCase
         $this->actingAs($operator)->get(route('admin.events.create'))->assertForbidden();
     }
 
-    public function test_live_manager_logs_in_to_existing_workspace_and_uses_operator_sections(): void
+    public function test_live_manager_logs_in_to_monitoring_and_cannot_open_operator_sections(): void
     {
         $liveManager = User::factory()->create(['role' => 'live_manager', 'password' => 'Password123!']);
 
         $this->post('/login', ['email' => $liveManager->email, 'password' => 'Password123!'])
-            ->assertRedirect('/operator/events');
+            ->assertRedirect('/operator/live-monitoring');
 
         $this->assertAuthenticatedAs($liveManager);
-        $this->get('/dashboard')->assertRedirect('/operator/events');
-        $this->get('/operator/events')->assertOk()->assertSee('Live Manager');
-        $this->get('/operator/streams')->assertOk();
+        $this->get('/dashboard')->assertRedirect('/operator/live-monitoring');
+        $this->get('/operator/live-monitoring')->assertOk()->assertSee('Live Monitoring');
+        $this->get('/operator/events')->assertNotFound();
+        $this->get('/operator/streams')->assertNotFound();
         $this->get('/operator/profile')->assertOk()->assertSee('Live Manager');
         $this->get('/admin')->assertForbidden();
     }
@@ -101,12 +102,12 @@ class AuthenticationTest extends TestCase
     {
         $liveManager = User::factory()->create(['role' => 'live_manager']);
 
-        $this->actingAs($liveManager)->get('/operator/events')
-            ->assertOk()
-            ->assertSee('title="LiveMonitroing"', false);
         $this->actingAs($liveManager)->get('/operator/live-monitoring')
             ->assertOk()
-            ->assertSee('LiveMonitroing')
+            ->assertSee('title="Live Monitoring"', false);
+        $this->actingAs($liveManager)->get('/operator/live-monitoring')
+            ->assertOk()
+            ->assertSee('Live Monitoring')
             ->assertSee('aria-current="page"', false);
 
         $admin = User::factory()->create(['role' => 'admin']);

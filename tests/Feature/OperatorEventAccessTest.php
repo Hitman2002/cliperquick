@@ -125,6 +125,7 @@ class OperatorEventAccessTest extends TestCase
         $monitoredClip = Clip::factory()->for($monitoredEvent)->create(['status' => ClipStatus::Pending]);
         $otherClip = Clip::factory()->for($otherEvent)->create(['status' => ClipStatus::Pending]);
         $manager = User::factory()->create(['role' => 'live_manager']);
+        $manager->assignedEvents()->attach($otherEvent);
         $manager->liveMonitoringEvents()->attach($monitoredEvent, ['slot' => 1]);
 
         $this->actingAs($manager)->get(route('operator.workspace', ['section' => 'live-monitoring']))
@@ -135,12 +136,8 @@ class OperatorEventAccessTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'clips')
             ->assertJsonPath('clips.0.eventId', $monitoredEvent->id);
-        $this->get(route('operator.workspace', ['section' => 'events']))
-            ->assertOk()
-            ->assertViewHas('events', fn ($events) => $events->isEmpty());
-        $this->get(route('operator.workspace', ['section' => 'clipers-combo']))
-            ->assertOk()
-            ->assertViewHas('clips', fn ($clips) => $clips->isEmpty());
+        $this->get(route('operator.workspace', ['section' => 'events']))->assertNotFound();
+        $this->get(route('operator.workspace', ['section' => 'clipers-combo']))->assertNotFound();
 
         foreach ([$monitoredEvent, $otherEvent] as $event) {
             $this->get(route('operator.events.show', $event))->assertNotFound();
@@ -162,6 +159,7 @@ class OperatorEventAccessTest extends TestCase
         }
 
         $this->post(route('operator.events.store'), [])->assertNotFound();
+        $this->post(route('operator.streams.store'), [])->assertNotFound();
         $this->get(route('operator.workspace', ['section' => 'settings']))->assertNotFound();
         $this->assertDatabaseCount('events', 2);
         $this->assertDatabaseCount('clips', 2);

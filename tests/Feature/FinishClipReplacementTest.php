@@ -29,6 +29,7 @@ class FinishClipReplacementTest extends TestCase
         config()->set('services.final_highlights.enabled', false);
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['first_half_mp4_url' => 'https://video.example.test/first.mp4']);
+        $operator->assignedEvents()->attach($event);
         $oldClip = Clip::factory()->for($event)->create([
             'status' => ClipStatus::Approved,
             'player_name' => 'Stari Igrac',
@@ -105,6 +106,7 @@ class FinishClipReplacementTest extends TestCase
         Queue::fake();
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['first_half_mp4_url' => 'https://video.example.test/first.mp4']);
+        $operator->assignedEvents()->attach($event);
         $otherClip = Clip::factory()->for(Event::factory())->create(['status' => ClipStatus::Approved]);
 
         $this->actingAs($operator)->postJson(route('operator.events.clips.store', $event), [

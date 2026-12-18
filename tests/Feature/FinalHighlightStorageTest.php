@@ -92,7 +92,9 @@ class FinalHighlightStorageTest extends TestCase
         });
 
         $this->get(route('operator.clips.video', $clip))->assertRedirect('/login');
-        $response = $this->actingAs(User::factory()->create(['role' => 'operator']))
+        $operator = User::factory()->create(['role' => 'operator']);
+        $operator->assignedEvents()->attach($event);
+        $response = $this->actingAs($operator)
             ->withHeader('Range', 'bytes=2-4')->get(route('operator.clips.video', $clip));
 
         $response->assertStatus(206)->assertHeader('Content-Range', 'bytes 2-4/10');

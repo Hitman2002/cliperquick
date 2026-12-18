@@ -135,6 +135,19 @@ class ClipTimelineBroadcastTest extends TestCase
         ])->assertForbidden();
     }
 
+    public function test_stale_operator_assignment_does_not_grant_live_manager_broadcast_access(): void
+    {
+        $event = Event::factory()->create();
+        $manager = User::factory()->create(['role' => 'live_manager', 'allowed_event_id' => $event->id]);
+        $manager->assignedEvents()->attach($event);
+        $this->configureBroadcaster();
+
+        $this->actingAs($manager)->post('/broadcasting/auth', [
+            'socket_id' => '123.456',
+            'channel_name' => "private-events.{$event->id}.clips",
+        ])->assertForbidden();
+    }
+
     public function test_event_detail_exposes_the_public_websocket_settings(): void
     {
         Http::fake();

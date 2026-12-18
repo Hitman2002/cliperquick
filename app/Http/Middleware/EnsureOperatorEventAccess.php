@@ -17,14 +17,30 @@ class EnsureOperatorEventAccess
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $allowedEventIds = $request->user()?->allowedEventIds() ?? [];
+        $user = $request->user();
+        $routeName = $request->route()?->getName();
 
-        if (! $request->user()?->hasEventRestriction()) {
+        if ($user?->role === 'live_manager') {
+            abort_unless($routeName === 'operator.live-monitoring.clips'
+                || ($routeName === 'operator.workspace'
+                    && in_array($request->route('section'), ['live-monitoring', 'profile'], true)), 404);
+
+            return $next($request);
+        }
+
+        abort_if($routeName === 'operator.events.store' && $user?->role !== 'admin', 404);
+
+        if ($user?->role === 'admin') {
+            return $next($request);
+        }
+
+        $allowedEventIds = $user?->allowedEventIds() ?? [];
+
+        if (! $user?->hasEventRestriction()) {
             return $next($request);
         }
 
         abort_if(in_array($request->route()?->getName(), [
-            'operator.events.store',
             'operator.settings.mimir-test-mode.update',
         ], true), 404);
 

@@ -49,7 +49,7 @@ class OperatorClipsTest extends TestCase
             $mock->shouldReceive('publish')->once()->withArgs(fn ($selected, $path) => $selected->is($clip) && $path === $localPath)->andReturn($newPath);
         });
 
-        $this->actingAsAssignedOperator(User::factory()->create(['role' => 'operator']))
+        $this->actingAsAssignedOperator(User::factory()->create(['role' => 'operator']), $event)
             ->patchJson(route('operator.clips.metadata.update', $clip), [
                 'type' => $clip->type->value,
                 'team_name' => $event->home_team,
@@ -85,7 +85,7 @@ class OperatorClipsTest extends TestCase
             $mock->shouldReceive('publish')->once()->andThrow(new FinalHighlightStorageException('Storage Box trenutno nije dostupan. Pokušajte ponovo.'));
         });
 
-        $this->actingAsAssignedOperator(User::factory()->create(['role' => 'operator']))
+        $this->actingAsAssignedOperator(User::factory()->create(['role' => 'operator']), $event)
             ->patchJson(route('operator.clips.metadata.update', $clip), [
                 'type' => ClipType::Goal->value,
                 'team_name' => $event->home_team,
@@ -111,7 +111,7 @@ class OperatorClipsTest extends TestCase
             'video_path' => "approved-clips/{$event->id}/123e4567-e89b-12d3-a456-426614174000.mp4",
         ]);
 
-        $this->actingAsAssignedOperator(User::factory()->create(['role' => 'operator']))
+        $this->actingAsAssignedOperator(User::factory()->create(['role' => 'operator']), $event)
             ->patchJson(route('operator.clips.metadata.update', $clip), [
                 'type' => $clip->type->value,
                 'team_name' => $event->home_team,
@@ -148,7 +148,7 @@ class OperatorClipsTest extends TestCase
             $mock->shouldReceive('publish')->once()->withArgs(fn ($selected, $path) => $path === $localPath)->andReturn($newPath);
         });
 
-        $this->actingAsAssignedOperator(User::factory()->create(['role' => 'operator']))
+        $this->actingAsAssignedOperator(User::factory()->create(['role' => 'operator']), $event)
             ->patchJson(route('operator.clips.metadata.update', $clip), [
                 'type' => ClipType::Goal->value,
                 'team_name' => $event->home_team,
@@ -177,7 +177,7 @@ class OperatorClipsTest extends TestCase
             'video_path' => 'approved-clips/'.$event->id.'/123e4567-e89b-12d3-a456-426614174000.mp4',
         ]);
 
-        $this->actingAsAssignedOperator(User::factory()->create(['role' => 'operator']))
+        $this->actingAsAssignedOperator(User::factory()->create(['role' => 'operator']), $event)
             ->patchJson(route('operator.clips.metadata.update', $clip), [
                 'type' => ClipType::BigChance->value,
                 'team_name' => 'Argentina',
@@ -205,7 +205,7 @@ class OperatorClipsTest extends TestCase
         Storage::disk('local')->put($unrelatedPath, 'another clip');
         $clip->update(['video_path' => $clipPath]);
 
-        $this->actingAsAssignedOperator(User::factory()->create(['role' => 'operator']))
+        $this->actingAsAssignedOperator(User::factory()->create(['role' => 'operator']), $event)
             ->deleteJson(route('operator.clips.destroy', $clip))
             ->assertOk();
 
@@ -223,7 +223,7 @@ class OperatorClipsTest extends TestCase
         $clip = Clip::factory()->for($event)->create(['video_path' => $clipPath]);
         Clip::factory()->for($event)->create(['context_video_path' => $clipPath]);
 
-        $this->actingAsAssignedOperator(User::factory()->create(['role' => 'operator']))
+        $this->actingAsAssignedOperator(User::factory()->create(['role' => 'operator']), $event)
             ->deleteJson(route('operator.clips.destroy', $clip))
             ->assertOk();
 
@@ -245,7 +245,7 @@ class OperatorClipsTest extends TestCase
             'pivot_milliseconds' => 4500,
         ];
 
-        $this->actingAsAssignedOperator($operator)->patch(route('operator.clips.update', $clip), $data)->assertRedirect();
+        $this->actingAsAssignedOperator($operator, $event)->patch(route('operator.clips.update', $clip), $data)->assertRedirect();
         $this->assertSame(4500, $clip->fresh()->pivot_milliseconds);
 
         $this->patch(route('operator.clips.update', $clip), [...$data, 'pivot_milliseconds' => 10001])
@@ -292,7 +292,7 @@ class OperatorClipsTest extends TestCase
             ])->assertAccepted();
 
             $operator = User::factory()->create(['role' => 'operator']);
-            $this->actingAsAssignedOperator($operator)->patch(route('operator.clips.update', $clip), [
+            $this->actingAsAssignedOperator($operator, $event)->patch(route('operator.clips.update', $clip), [
                 'decision' => 'approve',
                 'type' => ClipType::Goal->value,
                 'team_name' => $event->home_team,
@@ -370,7 +370,7 @@ class OperatorClipsTest extends TestCase
             $mock->shouldNotReceive('record');
         });
 
-        $this->actingAsAssignedOperator($operator)->patch(route('operator.clips.approve', $clip))
+        $this->actingAsAssignedOperator($operator, $event)->patch(route('operator.clips.approve', $clip))
             ->assertSessionHasErrors('cut_out_seconds');
 
         $this->assertSame(ClipStatus::Pending, $clip->fresh()->status);
@@ -385,7 +385,7 @@ class OperatorClipsTest extends TestCase
         $event = Event::factory()->create(['home_team' => 'Spain', 'away_team' => 'Argentina']);
         $clip = Clip::factory()->for($event)->create(['type' => ClipType::Goal, 'player_name' => 'Rice D.']);
 
-        $this->actingAsAssignedOperator($operator)->get('/operator/clipers-combo')
+        $this->actingAsAssignedOperator($operator, $event)->get('/operator/clipers-combo')
             ->assertOk()
             ->assertSee('Rice D.')
             ->assertSee('Gol')
@@ -408,7 +408,7 @@ class OperatorClipsTest extends TestCase
             'type' => ClipType::Goal,
             'team_name' => 'Newcastle United',
             'player_name' => 'Joelinton',
-            'minute' => 30,
+            'minute' => null,
             'source_video_url' => $event->first_half_mp4_url,
             'cut_in_seconds' => 960,
         ]);
@@ -416,12 +416,12 @@ class OperatorClipsTest extends TestCase
             'type' => ClipType::Goal,
             'team_name' => 'Crystal Palace',
             'player_name' => 'Mateta',
-            'minute' => 4,
+            'minute' => null,
             'source_video_url' => $event->second_half_mp4_url,
             'cut_in_seconds' => 120,
         ]);
 
-        $this->actingAsAssignedOperator(User::factory()->create(['role' => 'operator']))
+        $this->actingAsAssignedOperator(User::factory()->create(['role' => 'operator']), $event)
             ->get('/operator/clipers-combo')
             ->assertOk()
             ->assertSee('Joelinton (NEW) 16&#039;', false)
@@ -437,7 +437,7 @@ class OperatorClipsTest extends TestCase
         Clip::factory()->for($event)->create(['type' => ClipType::Goal, 'team_name' => 'Spain', 'player_name' => 'Pedri']);
         Clip::factory()->for($event)->create(['type' => ClipType::Card, 'team_name' => 'Argentina', 'player_name' => 'Musiala J.']);
 
-        $response = $this->actingAsAssignedOperator($operator)->get('/operator/clipers-combo?type=goal&team=Spain');
+        $response = $this->actingAsAssignedOperator($operator, $event)->get('/operator/clipers-combo?type=goal&team=Spain');
 
         $response->assertOk()
             ->assertSee('Pedri')
@@ -449,9 +449,9 @@ class OperatorClipsTest extends TestCase
         Http::fake();
 
         $operator = User::factory()->create(['role' => 'operator']);
-        Clip::factory()->create();
+        $clip = Clip::factory()->create();
 
-        $this->actingAsAssignedOperator($operator)->get('/operator/clipers-combo?search=nepostojeci-igrac-xyz')
+        $this->actingAsAssignedOperator($operator, $clip->event)->get('/operator/clipers-combo?search=nepostojeci-igrac-xyz')
             ->assertOk()
             ->assertSee('Nema klipova za izabrane filtere');
     }
@@ -469,7 +469,7 @@ class OperatorClipsTest extends TestCase
             'tags' => [['key' => 'variant', 'label' => 'Verzija', 'value' => 'main']],
         ]);
 
-        $this->actingAsAssignedOperator($operator)->get('/operator/clipers-combo')
+        $this->actingAsAssignedOperator($operator, $event)->get('/operator/clipers-combo')
             ->assertOk()
             ->assertSee('Pedri')
             ->assertSee('Velika šansa')
@@ -505,7 +505,7 @@ class OperatorClipsTest extends TestCase
         Clip::factory()->count(9)->create(['occurred_at' => now()]);
         $workspaceUrl = route('operator.workspace', ['section' => 'clipers-combo', 'clip' => $clip->id]);
 
-        $this->actingAsAssignedOperator($operator)->get(route('operator.clips.show', $clip))
+        $this->actingAsAssignedOperator($operator, $clip->event)->get(route('operator.clips.show', $clip))
             ->assertRedirect($workspaceUrl);
 
         $this->get($workspaceUrl)
@@ -529,7 +529,7 @@ class OperatorClipsTest extends TestCase
         $clip = Clip::factory()->create(['status' => ClipStatus::Pending]);
 
         // No referer header: falls back to the clips grid.
-        $this->actingAsAssignedOperator($operator)->patch(route('operator.clips.approve', $clip))
+        $this->actingAsAssignedOperator($operator, $clip->event)->patch(route('operator.clips.approve', $clip))
             ->assertRedirect(route('operator.workspace', ['section' => 'clipers-combo']));
 
         $this->assertSame(ClipStatus::Approved, $clip->fresh()->status);
@@ -543,7 +543,7 @@ class OperatorClipsTest extends TestCase
         $clip = Clip::factory()->create(['status' => ClipStatus::Pending]);
 
         // No referer header: falls back to the clips grid.
-        $this->actingAsAssignedOperator($operator)->patch(route('operator.clips.decline', $clip))
+        $this->actingAsAssignedOperator($operator, $clip->event)->patch(route('operator.clips.decline', $clip))
             ->assertRedirect(route('operator.workspace', ['section' => 'clipers-combo']));
 
         $this->assertSame(ClipStatus::Declined, $clip->fresh()->status);
@@ -557,7 +557,7 @@ class OperatorClipsTest extends TestCase
         $clip = Clip::factory()->create(['status' => ClipStatus::Pending]);
         $clipsGridUrl = route('operator.workspace', ['section' => 'clipers-combo', 'type' => 'goal']);
 
-        $this->actingAsAssignedOperator($operator)
+        $this->actingAsAssignedOperator($operator, $clip->event)
             ->from($clipsGridUrl)
             ->patch(route('operator.clips.approve', $clip))
             ->assertRedirect($clipsGridUrl);
@@ -585,7 +585,7 @@ class OperatorClipsTest extends TestCase
             'duration_seconds' => 23,
         ]);
 
-        $this->actingAsAssignedOperator($operator)->patch(route('operator.clips.update', $clip), [
+        $this->actingAsAssignedOperator($operator, $event)->patch(route('operator.clips.update', $clip), [
             'decision' => 'approve',
             'type' => ClipType::Goal->value,
             'team_name' => $event->home_team,
@@ -627,7 +627,7 @@ class OperatorClipsTest extends TestCase
 
         $clipsGridUrl = route('operator.workspace', ['section' => 'clipers-combo']);
 
-        $this->actingAsAssignedOperator($operator)->from($clipsGridUrl)
+        $this->actingAsAssignedOperator($operator, $event)->from($clipsGridUrl)
             ->patch(route('operator.clips.update', $clip), [
                 'decision' => 'approve',
                 'type' => ClipType::Goal->value,
@@ -672,7 +672,7 @@ class OperatorClipsTest extends TestCase
             'player_name' => null,
         ]);
 
-        $this->actingAsAssignedOperator($operator)->patch(route('operator.clips.update', $clip), [
+        $this->actingAsAssignedOperator($operator, $event)->patch(route('operator.clips.update', $clip), [
             'decision' => 'decline',
             'type' => ClipType::Goal->value,
             'team_name' => 'Spain',
@@ -698,7 +698,7 @@ class OperatorClipsTest extends TestCase
         $event = Event::factory()->create(['home_team' => 'Spain', 'away_team' => 'Argentina']);
         $clip = Clip::factory()->for($event)->create(['status' => ClipStatus::Pending, 'team_name' => 'Spain', 'player_name' => null]);
 
-        $this->actingAsAssignedOperator($operator)->patch(route('operator.clips.update', $clip), [
+        $this->actingAsAssignedOperator($operator, $event)->patch(route('operator.clips.update', $clip), [
             'type' => ClipType::Goal->value,
             'team_name' => 'Spain',
             'rating' => 8,
@@ -731,7 +731,7 @@ class OperatorClipsTest extends TestCase
         ]);
         $clip = Clip::factory()->for($event)->create();
 
-        $this->actingAsAssignedOperator($operator)->getJson(route('operator.clips.players', ['clip' => $clip, 'team' => 'Spain']))
+        $this->actingAsAssignedOperator($operator, $event)->getJson(route('operator.clips.players', ['clip' => $clip, 'team' => 'Spain']))
             ->assertOk()
             ->assertExactJson(['players' => ['Pedri', 'Rodri']]);
 
@@ -811,7 +811,7 @@ class OperatorClipsTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->actingAsAssignedOperator(User::factory()->create(['role' => 'operator']))
+        $this->actingAsAssignedOperator(User::factory()->create(['role' => 'operator']), $event)
             ->get(route('operator.workspace', ['section' => 'clipers-combo', 'clip' => $clips['away']->id]))
             ->assertOk()
             ->assertSee('value="FC Barcelona" selected', false)
@@ -877,7 +877,7 @@ class OperatorClipsTest extends TestCase
         ]);
         $clip = Clip::factory()->for($event)->create(['team_name' => 'Spain', 'player_name' => null]);
 
-        $this->actingAsAssignedOperator($operator)->getJson(route('operator.clips.tags', [
+        $this->actingAsAssignedOperator($operator, $event)->getJson(route('operator.clips.tags', [
             'clip' => $clip,
             'team' => 'Spain',
             'player' => 'Pedri',
@@ -916,7 +916,7 @@ class OperatorClipsTest extends TestCase
         $event = Event::factory()->create(['home_team' => 'Spain', 'away_team' => 'Argentina']);
         $clip = Clip::factory()->for($event)->create();
 
-        $this->actingAsAssignedOperator($operator)->patch(route('operator.clips.update', $clip), [
+        $this->actingAsAssignedOperator($operator, $event)->patch(route('operator.clips.update', $clip), [
             'decision' => 'approve',
             'type' => ClipType::Goal->value,
             'team_name' => 'France',
@@ -941,7 +941,7 @@ class OperatorClipsTest extends TestCase
         $event = Event::factory()->create(['home_team' => 'Spain', 'away_team' => 'Argentina', 'home_club_api_id' => 34]);
         $clip = Clip::factory()->for($event)->create();
 
-        $this->actingAsAssignedOperator($operator)->getJson(route('operator.clips.players', ['clip' => $clip, 'team' => 'Spain']))
+        $this->actingAsAssignedOperator($operator, $event)->getJson(route('operator.clips.players', ['clip' => $clip, 'team' => 'Spain']))
             ->assertStatus(503)
             ->assertJsonPath('message', 'Spisak igrača trenutno nije dostupan.');
     }
@@ -973,7 +973,7 @@ class OperatorClipsTest extends TestCase
         ]);
         $clip = Clip::factory()->for($event)->create();
 
-        $this->actingAsAssignedOperator($operator)->patch(route('operator.clips.update', $clip), [
+        $this->actingAsAssignedOperator($operator, $event)->patch(route('operator.clips.update', $clip), [
             'decision' => 'approve',
             'type' => ClipType::Goal->value,
             'team_name' => 'Spain',
@@ -993,7 +993,7 @@ class OperatorClipsTest extends TestCase
         $event = Event::factory()->create(['home_team' => 'Spain', 'away_team' => 'Argentina']);
         $clip = Clip::factory()->for($event)->create(['team_name' => 'Spain', 'player_name' => 'Pedri']);
 
-        $this->actingAsAssignedOperator($operator)->patch(route('operator.clips.update', $clip), [
+        $this->actingAsAssignedOperator($operator, $event)->patch(route('operator.clips.update', $clip), [
             'decision' => 'approve',
             'type' => ClipType::Goal->value,
             'team_name' => '',
@@ -1013,7 +1013,7 @@ class OperatorClipsTest extends TestCase
         $operator = User::factory()->create(['role' => 'operator']);
         $clip = Clip::factory()->create();
 
-        $this->actingAsAssignedOperator($operator)->patch(route('operator.clips.update', $clip), [
+        $this->actingAsAssignedOperator($operator, $clip->event)->patch(route('operator.clips.update', $clip), [
             'decision' => 'approve',
             'type' => ClipType::Goal->value,
             'rating' => 4,
@@ -1035,7 +1035,7 @@ class OperatorClipsTest extends TestCase
         $operator = User::factory()->create(['role' => 'operator']);
         $clip = Clip::factory()->create();
 
-        $this->actingAsAssignedOperator($operator)
+        $this->actingAsAssignedOperator($operator, $clip->event)
             ->from(route('operator.workspace', ['section' => 'clipers-combo']))
             ->patch(route('operator.clips.update', $clip), [
                 'decision' => 'approve',

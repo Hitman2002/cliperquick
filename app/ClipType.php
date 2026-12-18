@@ -99,7 +99,8 @@ enum ClipType: string
             return self::forSport($sport);
         }
 
-        return [
+        return collect([
+            ...self::forSport($sport),
             self::Kickoff, self::BigChance, self::BigChanceReplay, self::Chance, self::ChanceReplay,
             self::Goal, self::GoalReplay, self::Penalty, self::PenaltyReplay,
             self::PenaltyMissed, self::PenaltyMissedReplay, self::OwnGoal, self::OwnGoalReplay,
@@ -113,7 +114,7 @@ enum ClipType: string
             self::Substitution, self::MatchEnded, self::Save, self::EndFirstHalf,
             self::StartExtraTime, self::ShortGoal, self::ShortGoalReplay,
             self::ShortGoalDisallowed, self::ShortGoalDisallowedReplay, self::LongGoal,
-        ];
+        ])->unique(fn (self $type): string => $type->value)->values()->all();
     }
 
     /**
@@ -203,7 +204,7 @@ enum ClipType: string
             self::Goal => 'Goal',
             self::Penalty => 'Penalty',
             self::Foul => 'Faul',
-            self::BigChance => 'Big chance',
+            self::BigChance => 'Velika šansa',
             self::Chance => 'Chance',
             self::Card => 'Karton (stari tip)',
             self::Save => 'Goalkeeper save',
@@ -254,7 +255,7 @@ enum ClipType: string
             self::Point => 'Poen',
             self::ThreePointer => 'Trojka',
             self::FreeThrow => 'Slobodno bacanje',
-            self::Assist => 'Assist',
+            self::Assist => 'Asistencija',
             self::Rebound => 'Skok',
             self::Block => 'Blokada',
             self::BigChanceReplay => 'Big chance (replay)',

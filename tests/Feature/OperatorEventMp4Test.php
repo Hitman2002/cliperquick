@@ -29,6 +29,7 @@ class OperatorEventMp4Test extends TestCase
         Queue::fake();
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['first_half_mp4_url' => 'https://video.example.test/first.mp4']);
+        $operator->assignedEvents()->attach($event);
         $data = [
             'type' => 'goal',
             'team_name' => $event->home_team,
@@ -52,6 +53,7 @@ class OperatorEventMp4Test extends TestCase
         Queue::fake();
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['first_half_mp4_url' => 'https://video.example.test/first.mp4']);
+        $operator->assignedEvents()->attach($event);
 
         $response = $this->actingAs($operator)->postJson(route('operator.events.clips.store', $event), [
             'type' => 'score_change',
@@ -90,6 +92,7 @@ class OperatorEventMp4Test extends TestCase
         Http::fake();
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['first_half_mp4_url' => 'https://video.example.test/first.mp4']);
+        $operator->assignedEvents()->attach($event);
 
         $this->actingAs($operator)->get(route('operator.events.show', $event))
             ->assertOk()
@@ -105,6 +108,7 @@ class OperatorEventMp4Test extends TestCase
         Queue::fake();
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['first_half_mp4_url' => 'https://video.example.test/first.mp4']);
+        $operator->assignedEvents()->attach($event);
         $response = $this->actingAs($operator)->postJson(route('operator.events.clips.store', $event), [
             'type' => 'goal',
             'team_name' => $event->home_team,
@@ -132,6 +136,7 @@ class OperatorEventMp4Test extends TestCase
         Queue::fake();
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['stream_url' => 'https://video.example.test/live.m3u8']);
+        $operator->assignedEvents()->attach($event);
         $response = $this->actingAs($operator)->postJson(route('operator.events.clips.store', $event), [
             'type' => 'save',
             'team_name' => $event->home_team,
@@ -149,7 +154,7 @@ class OperatorEventMp4Test extends TestCase
         $this->get($response->json('status_url'))->assertOk()->assertJsonPath('status', 'approved');
     }
 
-    public function test_operator_can_create_an_event_with_mp4_halves_without_hls(): void
+    public function test_admin_can_create_an_event_with_mp4_halves_without_hls(): void
     {
         config(['services.sportsdata.key' => 'test-key', 'services.sportsdata.account' => 'test-account']);
         Http::fake([
@@ -157,7 +162,7 @@ class OperatorEventMp4Test extends TestCase
             '*/clubs/101' => Http::response(['data' => ['id' => 101, 'name' => 'Ipswich Town']]),
             '*/clubs/102' => Http::response(['data' => ['id' => 102, 'name' => 'Liverpool']]),
         ]);
-        $operator = User::factory()->create(['role' => 'operator']);
+        $operator = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($operator)->post(route('operator.events.store'), [
             'event_date' => '2026-11-05',
@@ -180,6 +185,7 @@ class OperatorEventMp4Test extends TestCase
         Http::fake();
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create();
+        $operator->assignedEvents()->attach($event);
         $first = 'https://video.example.test/first.mp4';
         $second = 'https://video.example.test/second.mp4';
 
@@ -209,6 +215,7 @@ class OperatorEventMp4Test extends TestCase
         Http::fake();
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create();
+        $operator->assignedEvents()->attach($event);
         $recording = MimirStream::query()->create([
             'mimir_id' => 'incoming-ts-1',
             'url' => null,
@@ -237,10 +244,11 @@ class OperatorEventMp4Test extends TestCase
             'first_half_mp4_url' => 'https://video.example.test/first.mp4',
             'second_half_mp4_url' => 'https://video.example.test/second.mp4',
         ]);
+        $operator->assignedEvents()->attach($event);
         $this->mock(ClipArchiveService::class, function ($mock): void {
             $mock->shouldNotReceive('archive');
             $mock->shouldReceive('archiveRemoteMp4')->once()
-                ->withArgs(fn ($event, $url, $start, $end) => $url === $event->second_half_mp4_url && $start === 100 && $end === 120)
+                ->withArgs(fn ($event, $url, $start, $end) => $url === $event->second_half_mp4_url && $start === 100.0 && $end === 120.0)
                 ->andReturn('approved-clips/1/123e4567-e89b-12d3-a456-426614174000.mp4');
         });
 
@@ -270,7 +278,7 @@ class OperatorEventMp4Test extends TestCase
         $this->actingAs($operator)->get(route('operator.events.show', $event))
             ->assertOk()
             ->assertSee('data-open-approved-clip data-clip-id="'.$clip->id.'"', false)
-            ->assertSee('data-match-marker data-clip-id="'.$clip->id.'"', false)
+            ->assertSee('data-match-marker data-pivot-ms="" data-clip-id="'.$clip->id.'"', false)
             ->assertSee(route('operator.clips.poster', $clip), false);
         $this->actingAs($operator)->get(route('operator.clips.poster', $clip))
             ->assertOk()
@@ -281,6 +289,7 @@ class OperatorEventMp4Test extends TestCase
     {
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['first_half_mp4_url' => 'https://video.example.test/first.mp4']);
+        $operator->assignedEvents()->attach($event);
 
         $this->actingAs($operator)->post(route('operator.events.clips.store', $event), [
             'type' => 'goal',
@@ -298,6 +307,7 @@ class OperatorEventMp4Test extends TestCase
     {
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['first_half_mp4_url' => 'https://video.example.test/first.mp4']);
+        $operator->assignedEvents()->attach($event);
         $this->mock(ClipArchiveService::class, function ($mock): void {
             $mock->shouldReceive('archiveRemoteMp4')->once()
                 ->andThrow(new ClipArchiveException('MP4 izvor nije dostupan.'));
@@ -322,6 +332,7 @@ class OperatorEventMp4Test extends TestCase
     {
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['first_half_mp4_url' => 'https://video.example.test/first.mp4']);
+        $operator->assignedEvents()->attach($event);
 
         $this->actingAs($operator)->post(route('operator.events.clips.store', $event), [
             'type' => 'goal',

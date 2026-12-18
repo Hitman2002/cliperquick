@@ -27,7 +27,7 @@ class OperatorEventUpdateTest extends TestCase
             'kickoff_at' => '2026-11-01 09:20:00',
         ]);
 
-        $this->actingAsAssignedOperator($operator)->patch(route('operator.events.update', $event), [
+        $this->actingAsAssignedOperator($operator, $event)->patch(route('operator.events.update', $event), [
             'event_date' => '2026-11-01',
             'event_time' => '12:30',
             'competition_name' => 'Premier League',
@@ -59,7 +59,7 @@ class OperatorEventUpdateTest extends TestCase
         $event = Event::factory()->create(['competition' => 'Old League', 'home_team' => 'Old Home', 'away_team' => 'Old Away']);
         $stream = Stream::query()->create(['user_id' => $operator->id, 'name' => 'New HLS', 'protocol' => 'hls', 'url' => 'https://video.example.test/new.m3u8']);
 
-        $this->actingAsAssignedOperator($operator)->patch(route('operator.events.update', $event), [
+        $this->actingAsAssignedOperator($operator, $event)->patch(route('operator.events.update', $event), [
             'event_date' => '2026-11-02',
             'event_time' => '20:30',
             'competition_name' => 'Premier League',
@@ -88,7 +88,7 @@ class OperatorEventUpdateTest extends TestCase
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['home_team' => 'Spain', 'away_team' => 'Argentina']);
 
-        $this->actingAsAssignedOperator($operator)->patch(route('operator.events.update', $event), [
+        $this->actingAsAssignedOperator($operator, $event)->patch(route('operator.events.update', $event), [
             'event_date' => '2026-11-02',
             'event_time' => '20:30',
             'competition_name' => $event->competition,
@@ -110,7 +110,7 @@ class OperatorEventUpdateTest extends TestCase
             'url' => 'srt://136.243.38.221:8890?streamid=publish:ips-liv-2',
         ]);
 
-        $this->actingAsAssignedOperator($operator)->patch(route('operator.events.update', $event), [
+        $this->actingAsAssignedOperator($operator, $event)->patch(route('operator.events.update', $event), [
             'event_date' => '2026-11-02',
             'event_time' => '20:30',
             'competition_name' => $event->competition,
@@ -133,7 +133,7 @@ class OperatorEventUpdateTest extends TestCase
         $event = Event::factory()->create();
         $stream = Stream::query()->create(['user_id' => $owner->id, 'name' => 'Private HLS', 'protocol' => 'hls', 'url' => 'https://video.example.test/private.m3u8']);
 
-        $this->actingAsAssignedOperator($operator)->patch(route('operator.events.update', $event), [
+        $this->actingAsAssignedOperator($operator, $event)->patch(route('operator.events.update', $event), [
             'event_date' => '2026-11-02',
             'event_time' => '20:30',
             'competition_name' => $event->competition,
@@ -151,7 +151,7 @@ class OperatorEventUpdateTest extends TestCase
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['kickoff_at' => '2026-11-01 09:20:00']);
 
-        $this->actingAsAssignedOperator($operator)->get(route('operator.workspace', ['section' => 'events']))
+        $this->actingAsAssignedOperator($operator, $event)->get(route('operator.workspace', ['section' => 'events']))
             ->assertOk()
             ->assertSee('edit-event-'.$event->id.'-modal')
             ->assertSee('Uredi');
@@ -221,7 +221,7 @@ class OperatorEventUpdateTest extends TestCase
             'fine_cut_before_seconds' => 20,
         ]);
 
-        $this->actingAsAssignedOperator($operator)->patch(route('operator.events.update', $event), [
+        $this->actingAsAssignedOperator($operator, $event)->patch(route('operator.events.update', $event), [
             'event_date' => $event->kickoff_at->copy()->utc()->format('Y-m-d'),
             'event_time' => $event->kickoff_at->copy()->utc()->format('H:i'),
             'competition_name' => $event->competition,

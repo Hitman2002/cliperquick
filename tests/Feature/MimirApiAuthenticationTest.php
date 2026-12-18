@@ -87,8 +87,11 @@ class MimirApiAuthenticationTest extends TestCase
             ->assertAccepted()->assertJsonPath('ID', 'authenticated-video');
 
         $this->assertDatabaseHas('mimir_streams', ['mimir_id' => 'authenticated-video']);
-        Log::shouldHaveReceived('info')->once()->with('mimir_stream.received', [
+        Log::shouldHaveReceived('info')->with('mimir_stream.received', [
             'body' => json_encode($payload, JSON_THROW_ON_ERROR), 'ip' => '127.0.0.1',
+        ]);
+        Log::shouldHaveReceived('info')->with('mimir_stream.accepted', [
+            'id' => 'authenticated-video', 'http_status' => 202, 'segment_count' => 0,
         ]);
     }
 

@@ -10,11 +10,11 @@ set APP_ENV=testing&& set APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 
 Rezultat feature: 86 neuspeha, 278 upozorenja, 3 označena prolaza, 10705 assertions. Rezultat develop: 86 neuspeha, 290 upozorenja, 5 označenih prolaza, 10807 assertions. Razlika u upozorenjima prati dodatne Media Engine testove. Svih 86 imaju isti naziv, tip izuzetka i prvu poruku greške na obe grane. Prvi prolaz bez Vite builda imao je 146 neuspeha na obe grane; dodatnih 60 su greške testnog okruženja. Prazan lokalni `.env` uklanja dotenv upozorenja bez produkcionih vrednosti.
 
-Posle CQ-003 izmena: 81 neuspeh, 2 preskakanja i 303 prolaza (10888 assertions). Pet početnih neuspeha je uklonjeno i nema novih. `OperatorEventsTest::test_admin_can_connect_an_hls_stream_to_an_event` i `StreamcutHlsArchiveTest::test_approval_can_export_mp4_from_saved_hls_segments` posle ispravke prve prepreke stižu do sledeće, zastarele HTML asercije. Čiste SQLite migracije, frontend build, 46 fokusiranih autorizacionih/Company/Admin/SRT testova (251 assertions), 25 Media Engine testova sa sintetičkim signalom (8618 assertions) i svih 24 Node testova prolaze. Početni Node suite imao je jedan timeout u testu koji je pretpostavljao native-HLS-first; isti timeout je ponovljen na feature osnovi. Test sada proverava postojeći native fallback kada HLS.js ne uspe.
+Međustanje posle prvog CQ-003 kruga bilo je 81 neuspeh, 2 preskakanja i 303 prolaza (10888 assertions). Prvi sledeći prolaz, posle odobrenja poslovnih pravila, imao je 78 neuspeha i 2 greške. Posle ciljane popravke autorizacije, fixture-a i potvrđenih UI regresija lokalni suite je imao 384 prolaza, 0 neuspeha i 2 preskakanja (11333 assertions), pre generisanja dugačkog sintetičkog Media Engine signala. Tabela ispod čuva izvornu klasifikaciju 86 prijavljenih slučajeva; kasniji nalazi su opisani u odeljku „Završna stabilizacija”.
 
 Ovaj dokument sadrži samo nazive testova, tipove grešaka i klasifikaciju. Puni stack trace, lokalne putanje, HTML odgovori i vrednosti zahteva nisu uključeni.
 
-Legenda: TP = testni podatak/fabrika; ZO = zastarelo očekivanje; AU = autorizacija; TK = testna kompatibilnost/mock. Eksterna zavisnost nije potvrđen uzrok nijednog od 86; FFmpeg i sintetičke fixture zavisnosti rade u lokalnom okruženju. Dva slučaja sa promenjenim uzrokom posle ispravke fixture-a ostaju kandidati za funkcionalnu regresiju u UI-ju i zahtevaju zasebnu reviziju.
+Legenda: TP = testni podatak/fabrika; ZO = zastarelo očekivanje; AU = autorizacija; TK = testna kompatibilnost/mock. Eksterna zavisnost nije potvrđen uzrok nijednog od 86. Tabela predstavlja dijagnozu u trenutku prvog pada; popravke su potvrdile dodatne UI regresije navedene niže.
 
 | # | Test | Tip greške | Klasifikacija uzroka |
 | ---: | --- | --- | --- |
@@ -105,31 +105,43 @@ Legenda: TP = testni podatak/fabrika; ZO = zastarelo očekivanje; AU = autorizac
 | 85 | StreamcutKickoffTest::test_kickoff_is_not_sent_without_a_started_job_or_when_api_fails | Nema validacionih grešaka (zahtev odbijen) | TP: testni podatak nema operatorsku dodelu; autorizacija vraća prazan prikaz ili 404 |
 | 86 | SyncSrtDvrTest::test_unknown_port_is_rejected_before_any_upload | CLI izlaz 0 umesto 1 | ZO: port 10025 je sada validan feed |
 
-## Posebni nalazi
+## Završna stabilizacija
 
-- `StreamcutHlsArchiveTest`: operator bez event dodele dobija 404. Nakon dodavanja dodele test stiže do HTML provere i pada jer sadašnji editor ne prikazuje sačuvan HLS kontekst u početnom HTML-u. Naknadno učitavanje postoji, ali ovaj fixture nema Streamcut payload koji ga aktivira. Potrebna je zasebna UI revizija; dozvole nisu oslabljene.
-- `SyncSrtDvrTest`: port 10025 je naveden u `SrtPortMonitor::FEEDS`; lokalna komanda za 10028 vraća kod 1 kao nepoznat port. Vlasnik je odobrio promenu testnog podatka na 10028 posle odbijanja automatske revizije.
-- `UserFactory/company_id`: fabrika na feature i develop eksplicitno pravi `Company::factory()`; raniji problem nije reprodukovan u ovim punim suite-ovima.
-- `Company` članstvo samo grupiše naloge; događaji nemaju `company_id`. Članstvo ne sme zameniti eksplicitnu dodelu događaja.
-- Javni `public/live-preview` izvori imaju URL putanju van Laravel autorizacije. Zaštita produkcione distribucije nije potvrđena; potrebna je posebna provera servera/CDN-a.
+Odobrena pravila: administrator sam kreira utakmice; Live Manager isključivo prati eksplicitno dodeljene streamove i ne dodaje izvore. Zaostala operatorska dodela ne daje Live Manager-u operatorsko pravo. Vlasnik je dodatno potvrdio da globalni Mimir test režim uključuje i isključuje samo administrator.
 
-## Otvorena pitanja i naredni zadaci
+| Lokalna provera | Komanda ili postupak | Rezultat |
+| --- | --- | --- |
+| Kompletan PHP suite | `set APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= && php artisan test --compact --log-junit storage/logs/cq003-final-verified.xml` | 387 prolaza, 0 neuspeha, 0 preskakanja, 11348 assertions |
+| Node | `node --test --test-timeout=5000 tests/Js/*.test.js tests/Unit/*.test.js` | 24/24 prolaza |
+| Media Engine PHP | `vendor/bin/phpunit tests/Unit/MediaEngineClientTest.php tests/Feature/MediaEngineReservationTest.php tests/Feature/MediaEngineProxyOriginalExportTest.php tests/Feature/MediaEngineLongSignalTest.php tests/Feature/ClipArchiveCopyTest.php` | 25/25 prolaza, 8618 assertions |
+| Media Engine HTTP fixture | `python tests/test_media_engine_http_fixture.py` | 2/2 prolaza |
+| Frontend | `npm run build` | Prolaz |
+| Čiste migracije | `set "DB_CONNECTION=sqlite" && set "DB_DATABASE=:memory:" && php artisan migrate:fresh --database=sqlite --env=testing --no-interaction` | Prolaz; SQLite `:memory:` potvrđen preko `config:show` |
 
-- Većina neuspeha potiče od testova koji očekuju operatorsko uređivanje bez dodele. Potrebna je zasebna odluka o dozvolama za kreiranje događaja i ciljano ažuriranje fixture-a, bez oslabljenja middleware-a.
-- Preostale HTML asercije treba pregledati prema sadašnjem UI ugovoru; ne menjati ih samo da bi suite bio zelen.
-- Pregledati administratorsko osvežavanje operatorskih listi, dvostruko Mimir logovanje i 409 za sintetički MP4 kontekst.
-- Administratorska ruta za HLS izvor je i dalje implementirana, ali trenutni admin prikaz ne sadrži staru komandu „Sačuvaj izvor”; pregledati da li je to namerno premešteno ili je UI regresija.
+Za Media Engine PHP i HTTP testove lokalno je generisan isključivo sintetički signal komandom `python tests/generate_media_engine_signal.py storage/app/media-engine-validation-004`. Fajlovi su u ignorisanom lokalnom `storage` direktorijumu. Puni suite bez tog signala imao je 384 prolaza i dva postojeća preskakanja; završni prolaz ga uključuje i nema preskakanja.
 
-## Predložena matrica dozvola za reviziju
+### Razrešeni uzroci početnih neuspeha
 
-| Uloga i uslov | Monitoring slot/feed | Direktno čitanje događaja i klipa | Editor/izmena događaja | Kreiranje/izmena/odobravanje/brisanje klipa |
+- **Autorizacija i testni podaci:** Operatorima su u testovima dodeljeni samo imenovani događaji. Pomoćna metoda `actingAsAssignedOperator` više ne dodeljuje sve događaje iz baze. Live Manager ima pristup samo monitoringu, profilu i sopstvenim monitoring kanalima; direktne operator, clip, playback, stream i administratorske rute su zabranjene. Negativni testovi obuhvataju zaostalu operatorsku dodelu, tuđi događaj/klip, privatni broadcast kanal, kompanijsko članstvo i istekao nalog.
+- **Kreiranje utakmica:** Testovi kreiranja i validacije koriste administratorski tok. Operator i uz postojeći stream dobija 404 za kreiranje, a nad izričito dodeljenom utakmicom zadržava uređivanje i obradu klipova.
+- **Prikaz i playback:** Editor ponovo učitava sačuvani HLS kontekst, arhivirani klip i direktni MP4 izvor. Administratorska lista događaja ponovo ima formu „Sačuvaj izvor”. `StreamcutHlsArchiveTest` prolazi bez stvarnog Media Engine adaptera.
+- **Mimir i liste:** Test razlikuje dva bezbedna Mimir log zapisa (`received`, `accepted`), bez API ključa u zapisu. Mimir tipovi su ponuđeni u editoru. Testovi osvežavanja lista koriste eksplicitne dodele i potvrđuju administratorski pristup.
+- **Zastareli testni ugovori:** Ažurirani su selektor timeline markera, naziv košarkaške asistencije, fixture sa ručno nedefinisanim minutom za proveru MP4 fallback-a i mock za postojeći HLS proxy rezultat. Sintetički nevalidan MP4 više se ne šalje kroz pravi proxy u testu povezivanja editora.
+- **SRT/DVR i fabrika:** Nepoznati port je 10028 uz odobrenje vlasnika; 10025 je validan feed. Problem `UserFactory/company_id` nije reprodukovan u završnom suite-u.
+
+## Potvrđena matrica dozvola
+
+| Uloga i uslov | Kreiranje utakmice | Monitoring i stream | Operatorov editor i klipovi | Globalni Mimir režim |
 | --- | --- | --- | --- | --- |
-| Admin u važećem periodu | Administratorski pregled i dodela | Svi događaji i klipovi | Da | Da |
-| Operator ili stream_operator sa operatorskom dodelom događaja | Nije dodeljeno samom ulogom | Samo dodeljeni događaj | Samo dodeljeni događaj | Samo dodeljeni događaj |
-| live_manager samo sa monitoring dodelom | Samo dodeljeni monitoring događaj | Samo monitoring kartica i feed; operator rute 404 | Ne | Ne |
-| live_manager i sa zasebnom operatorskom dodelom | Monitoring dodela ostaje odvojena | Dodeljeni događaj | Čeka odluku vlasnika | Čeka odluku vlasnika |
+| Administrator u važećem periodu | Da | Administratorski pregled i dodela | Svi događaji i klipovi | Da |
+| Operator ili stream_operator u važećem periodu | Ne | Sopstveni operatorski izvori; samo eksplicitno dodeljeni događaji | Samo eksplicitno dodeljeni događaji | Ne |
+| Live Manager sa monitoring dodelom | Ne | Samo dodeljeni monitoring slotovi i njihovi privatni kanali; ne dodaje izvor | Ne, čak ni uz zaostalu operatorsku dodelu | Ne |
 | Bilo koja uloga van perioda važenja | Ne | Ne | Ne | Ne |
 
-Company članstvo nije dodela događaja. Privatni broadcast kanal proverava događaj i period važenja; monitoring slot ne daje prava uređivanja. Javni HLS preview URL je zasebno pitanje distribucije.
+Kompanijsko članstvo ne daje događaj ili kanal. Live Manager zadržava sopstveni profil i odjavu. Pristup se proverava na serveru, ne samo u navigaciji.
 
-Postojeća ruta `operator.streams.store` i dalje dopušta `live_manager` ulozi kreiranje sopstvenog streama; postojeći `OperatorStreamsTest` to izričito proverava. To pravo nije izvedeno iz monitoring dodele, ali ga treba posebno potvrditi u poslovnoj matrici. Za `live_manager` sa zasebnom operatorskom dodelom trenutni kod nasleđuje operatorska prava nad tim događajem; pitanje vlasniku je otvoreno i CQ-003 ne proširuje taj pristup.
+## Otvoreni rizici za nezavisnu reviziju
+
+- `public/live-preview` je javna putanja van Laravel autorizacije. Produkciona zaštita na web serveru ili CDN-u nije proveravana u CQ-003; ne treba je podrazumevati.
+- Testovi sa sintetičkim HLS/MP4 podacima potvrđuju aplikacioni tok, ali ne zamenjuju proveru stvarnog produkcionog signala. Media Engine Contract 2.0, pravi adapter i produkcioni driver nisu menjani.
+- Draft PR i GitHub Actions moraju ostati zeleni pre spajanja. CQ-003 ne obuhvata merge ni deployment.

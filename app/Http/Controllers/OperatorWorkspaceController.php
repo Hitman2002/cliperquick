@@ -87,6 +87,13 @@ class OperatorWorkspaceController extends Controller
      */
     public static function sections(): array
     {
+        if (auth()->user()?->role === 'live_manager') {
+            return [
+                'live-monitoring' => ['title' => 'Live Monitoring', 'description' => 'Pregled dodeljenih prenosa uživo.'],
+                'profile' => ['title' => 'Profile', 'description' => 'Podaci o vašem nalogu.'],
+            ];
+        }
+
         $sections = [
             'events' => ['title' => 'Events', 'description' => 'Pregled i organizacija događaja.'],
             'clipers-combo' => ['title' => 'ClipersCombo', 'description' => 'Highlight klipovi spremni za obradu.'],
@@ -96,7 +103,7 @@ class OperatorWorkspaceController extends Controller
             'settings' => ['title' => 'Settings', 'description' => 'Podešavanja vašeg radnog prostora.'],
         ];
 
-        if (in_array(auth()->user()?->role, ['admin', 'live_manager'], true)) {
+        if (auth()->user()?->role === 'admin') {
             $sections = ['live-monitoring' => ['title' => 'LiveMonitroing', 'description' => 'Pregled prenosa uživo.']] + $sections;
         }
 

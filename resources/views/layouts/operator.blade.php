@@ -75,7 +75,9 @@
                     <div id="sidebar-profile-menu" class="sidebar-profile-menu absolute bottom-full left-0 z-50 mb-2 hidden w-full min-w-44 rounded-xl border border-white/15 bg-[#21182f] p-1.5 text-sm shadow-[0_16px_40px_rgba(0,0,0,0.55)]" aria-label="Opcije naloga">
                         {{-- Linkovi su privremeno sakriveni zajedno sa glavnim stavkama menija.
                         <a href="{{ route('operator.workspace', ['section' => 'profile']) }}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-[#e6deef] hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-[#c8ff45]">Profil</a>
-                        <a href="{{ route('operator.workspace', ['section' => 'settings']) }}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-[#e6deef] hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-[#c8ff45]">Settings</a>
+                        @if (isset($sections['settings']))
+                            <a href="{{ route('operator.workspace', ['section' => 'settings']) }}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-[#e6deef] hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-[#c8ff45]">Settings</a>
+                        @endif
                         --}}
                         <form method="POST" action="{{ route('logout') }}">@csrf
                             <button type="submit" class="w-full rounded-lg px-3 py-2 text-left text-[#e6deef] hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-[#c8ff45]">Log Out</button>

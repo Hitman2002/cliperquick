@@ -41,11 +41,11 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware(['auth', EnsureUserWithinAccessPeriod::class])->group(function () {
     Route::get('/dashboard', fn () => auth()->user()->isWorkspaceUser()
-        ? redirect()->route('operator.workspace', ['section' => 'events'])
+        ? redirect()->route('operator.workspace', ['section' => auth()->user()->role === 'live_manager' ? 'live-monitoring' : 'events'])
         : view('dashboard'))->name('dashboard');
     Route::middleware('operator.event-access')->group(function () {
         Route::post('/operator/events', [OperatorEventController::class, 'store'])
-            ->middleware('role:admin,operator,live_manager,stream_operator')
+            ->middleware('role:admin')
             ->name('operator.events.store');
         Route::patch('/operator/events/{event}', [OperatorEventController::class, 'update'])
             ->middleware('role:admin,operator,live_manager,stream_operator')
@@ -84,7 +84,7 @@ Route::middleware(['auth', EnsureUserWithinAccessPeriod::class])->group(function
             ->middleware('role:operator,live_manager,stream_operator')
             ->name('operator.events.clips.status');
         Route::post('/operator/streams', [OperatorStreamController::class, 'store'])
-            ->middleware('role:operator,live_manager,stream_operator')
+            ->middleware('role:operator,stream_operator')
             ->name('operator.streams.store');
         Route::get('/operator/clips/{clip}', [OperatorClipController::class, 'show'])
             ->middleware('role:operator,live_manager,stream_operator')
@@ -139,10 +139,10 @@ Route::middleware(['auth', EnsureUserWithinAccessPeriod::class])->group(function
             ->where('section', 'events|clipers-combo|storage-box|streams|profile|settings|live-monitoring')
             ->name('operator.workspace');
         Route::patch('/operator/settings/mimir-test-mode', [MimirTestModeController::class, 'update'])
-            ->middleware('role:operator,live_manager,stream_operator')
+            ->middleware('role:admin')
             ->name('operator.settings.mimir-test-mode.update');
     });
-    Route::middleware(['role:operator,live_manager,stream_operator', EnsureSrtMonitorOwner::class])->group(function () {
+    Route::middleware(['role:operator,stream_operator', EnsureSrtMonitorOwner::class])->group(function () {
         Route::get('/operator/srt-monitor', [OperatorSrtMonitorController::class, 'index'])
             ->name('operator.srt-monitor.index');
         Route::get('/operator/srt-monitor/status', [OperatorSrtMonitorController::class, 'status'])

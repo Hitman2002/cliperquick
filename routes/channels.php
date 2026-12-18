@@ -11,8 +11,7 @@ Broadcast::channel('events.{eventId}.clips', function (User $user, int $eventId)
 
     return match ($user->role) {
         'operator', 'stream_operator' => in_array($eventId, $user->allowedEventIds(), true),
-        'live_manager' => in_array($eventId, $user->allowedEventIds(), true)
-            || $user->liveMonitoringEvents()->whereKey($eventId)->exists(),
+        'live_manager' => $user->liveMonitoringEvents()->whereKey($eventId)->exists(),
         default => false,
     };
 });
