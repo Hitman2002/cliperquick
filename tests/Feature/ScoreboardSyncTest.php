@@ -20,6 +20,7 @@ class ScoreboardSyncTest extends TestCase
     {
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['stream_url' => 'https://video.example.test/live.m3u8']);
+        $operator->assignedEvents()->attach($event);
         $this->mock(ScoreboardClockOcr::class, function (MockInterface $mock): void {
             $mock->shouldReceive('read')->once()->withArgs(fn ($path, $sport) => is_file($path) && $sport === Sport::Football)
                 ->andReturn(3624);
@@ -43,6 +44,7 @@ class ScoreboardSyncTest extends TestCase
             'scoreboard_sync_frame_utc' => '2026-11-30T20:00:00Z',
             'scoreboard_sync_seconds' => 1200,
         ]);
+        $operator->assignedEvents()->attach($event);
         $this->mock(ScoreboardClockOcr::class, fn (MockInterface $mock) => $mock->shouldReceive('read')->once()->andReturn(null));
 
         $this->actingAs($operator)->withHeaders(['Accept' => 'application/json'])
@@ -61,6 +63,7 @@ class ScoreboardSyncTest extends TestCase
             'sport' => Sport::Basketball,
             'stream_url' => 'https://video.example.test/live.m3u8',
         ]);
+        $operator->assignedEvents()->attach($event);
         $this->mock(ScoreboardClockOcr::class, fn (MockInterface $mock) => $mock->shouldReceive('read')
             ->twice()->andReturn(null, 506));
 
@@ -95,6 +98,7 @@ class ScoreboardSyncTest extends TestCase
             'scoreboard_sync_frame_utc' => '2026-11-30T21:05:00Z',
             'scoreboard_sync_seconds' => 3624,
         ]);
+        $operator->assignedEvents()->attach($event);
 
         $this->actingAs($operator)->get(route('operator.events.show', $event))
             ->assertOk()

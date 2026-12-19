@@ -5,6 +5,7 @@ export function initializeClipList(initializeContent) {
         selector: '[data-clips-list]',
         versionKey: 'clipsVersion',
         refreshHeader: 'X-Clips-Refresh',
+        loadMoreSelector: '[data-clips-load-more]',
         omitParams: ['clip'],
         initializeContent,
         destroyContent: (list) => {

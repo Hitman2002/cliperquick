@@ -31,11 +31,20 @@ class AuthController extends Controller
             ])->onlyInput('email');
         }
 
+        if (! $request->user()->canAccessNow()) {
+            Auth::logout();
+
+            return back()->withErrors([
+                'email' => 'Pristup ovom nalogu trenutno nije dozvoljen.',
+            ])->onlyInput('email');
+        }
+
         $request->session()->regenerate();
 
         return redirect()->route(
-            $request->user()->role === 'operator' ? 'operator.workspace' : 'dashboard',
-            $request->user()->role === 'operator' ? ['section' => 'events'] : [],
+            $request->user()->isWorkspaceUser() ? 'operator.workspace' : 'dashboard',
+            $request->user()->isWorkspaceUser()
+                ? ['section' => $request->user()->role === 'live_manager' ? 'live-monitoring' : 'events'] : [],
         );
     }
 

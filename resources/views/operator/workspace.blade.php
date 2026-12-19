@@ -2,16 +2,11 @@
 
 @section('content')
     @switch($section)
+        @case('live-monitoring')
+            @include('operator.live-monitoring')
+            @break
         @case('events')
-            @if (auth()->user()->allowed_event_id === null)
-            <div class="mb-4 flex justify-end">
-                <button type="button" data-open-modal="create-event-modal" class="inline-flex items-center gap-2 rounded-xl bg-[#d5ff62] px-5 py-2.5 text-sm font-bold text-[#171321] shadow-[0_6px_22px_rgba(213,255,98,0.16)] transition hover:bg-[#e2ff91] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d5ff62] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0515]"><span aria-hidden="true" class="text-lg leading-none">+</span> Kreiraj event</button>
-            </div>
-            @endif
             @include('operator.events._filters')
-            @if (auth()->user()->allowed_event_id === null)
-            @include('operator.events._create')
-            @endif
 
             @fragment('events-list')
                 @include('operator.events._list')
@@ -52,7 +47,7 @@
                     </div>
                     <div class="grid gap-1 py-5 sm:grid-cols-[160px_minmax(0,1fr)] sm:items-center">
                         <dt class="text-sm text-[#bcb4ca]">Uloga</dt>
-                        <dd><span class="inline-flex rounded-lg border border-[#c8ff45]/25 bg-[#c8ff45]/10 px-2.5 py-1 text-sm font-semibold text-[#d5ff62]">Operator</span></dd>
+                        <dd><span class="inline-flex rounded-lg border border-[#c8ff45]/25 bg-[#c8ff45]/10 px-2.5 py-1 text-sm font-semibold text-[#d5ff62]">{{ auth()->user()->roleLabel() }}</span></dd>
                     </div>
                 </dl>
             </section>

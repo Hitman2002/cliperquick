@@ -13,6 +13,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('streamcut:start-due')->everyMinute()->withoutOverlapping(10);
+Schedule::command('streamcut:auto-release-ports')->everyMinute()->withoutOverlapping(10);
 
 Artisan::command('mimir:send-clip {clip} {--dry-run}', function (MimirProcessedSender $sender, MimirApprovalLogger $logger) {
     $clip = Clip::query()->with('event')->findOrFail((int) $this->argument('clip'));

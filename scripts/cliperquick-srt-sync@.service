@@ -1,0 +1,19 @@
+[Unit]
+Description=CliperQuick DVR Storage Box sync for UDP %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/cliperquick.com
+Environment=PATH=/usr/bin:/bin
+ExecStart=/usr/bin/php /opt/cliperquick.com/artisan streamcut:sync-dvr %i --no-interaction
+Restart=on-failure
+RestartSec=15
+KillMode=control-group
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

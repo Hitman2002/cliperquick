@@ -6,10 +6,12 @@ use App\ClipStatus;
 use App\ClipType;
 use App\Exceptions\ClipArchiveException;
 use App\Jobs\RecoverStreamcutHighlight;
+use App\Models\Clip;
 use App\Models\Event;
 use App\Models\User;
 use App\Services\ClipArchiveService;
 use App\Services\StreamcutCallbackService;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -49,7 +51,7 @@ class StreamcutCallbackTest extends TestCase
         $this->assertSame(ClipType::Goal, $clip->type);
         $this->assertSame('Liverpool FC', $clip->team_name);
         $this->assertSame('Isak, Alexander', $clip->player_name);
-        $this->assertSame("Isak, Alexander (LIV) 20'", $clip->highlightTitle());
+        $this->assertSame("Isak, Alexander (LIV) 5'", $clip->highlightTitle());
         $this->assertSame('approved-clips/'.$event->id.'/streamcut/index.m3u8', $clip->video_path);
         $this->assertSame('sr:sport_event:72221244', $event->fresh()->streamcut_sport_event_id);
         $this->assertDatabaseCount('streamcut_deliveries', 1);
@@ -68,6 +70,40 @@ class StreamcutCallbackTest extends TestCase
             ->assertDontSee('Prijem od Streamcuta')
             ->assertDontSee('Primljeni highlighti čekaju video')
             ->assertDontSee($delivery);
+    }
+
+    public function test_incoming_clip_uses_synced_scoreboard_minute_without_seconds(): void
+    {
+        $highlight = $this->highlight();
+        $event = Event::factory()->create([
+            'home_team' => 'Ipswich Town',
+            'away_team' => 'Liverpool FC',
+            'scoreboard_sync_frame_utc' => CarbonImmutable::parse($highlight['inUtc'])->subSeconds(10),
+            'scoreboard_sync_seconds' => 6070,
+        ]);
+        $this->mock(ClipArchiveService::class)
+            ->shouldReceive('archiveHlsInterval')->once()
+            ->andReturn(['path' => 'approved-clips/'.$event->id.'/scoreboard/index.m3u8', 'cut_in' => 0, 'cut_out' => 22]);
+
+        $this->deliver($event, $this->payload('highlights.final', 1, [$highlight]), '8cd302ed-1b51-4490-a86a-dd041fa31b48')->assertStatus(202);
+
+        $clip = $event->clips()->sole();
+        $this->assertSame(101, $clip->minute);
+        $this->assertSame("Isak, Alexander (LIV) 90+11'", $clip->highlightTitle());
+    }
+
+    public function test_manual_clip_title_uses_saved_scoreboard_minute_instead_of_video_position(): void
+    {
+        $event = Event::factory()->create(['home_team' => 'Liverpool FC']);
+        $clip = Clip::factory()->for($event)->create([
+            'type' => ClipType::Goal,
+            'team_name' => 'Liverpool FC',
+            'player_name' => 'Example Player',
+            'minute' => 42,
+            'cut_in_seconds' => 2400,
+        ]);
+
+        $this->assertSame("Example Player (LIV) 42'", $clip->highlightTitle());
     }
 
     public function test_callback_without_sportradar_id_is_accepted_for_manual_event(): void
@@ -200,6 +236,7 @@ class StreamcutCallbackTest extends TestCase
         $this->assertTrue($replayClip->is_replay);
         $this->assertSame('approved-clips/'.$event->id.'/replay/index.m3u8', $replayClip->video_path);
         $operator = User::factory()->create(['role' => 'operator']);
+        $operator->assignedEvents()->attach($event);
         Http::fake(['*' => Http::response(['data' => []])]);
 
         $this->actingAs($operator)->get(route('operator.workspace', ['section' => 'clipers-combo']))

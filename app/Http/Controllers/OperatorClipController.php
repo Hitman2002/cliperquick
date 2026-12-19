@@ -118,9 +118,21 @@ class OperatorClipController extends Controller
         $filePath = dirname($path).'/'.$file;
         abort_unless(Storage::disk('local')->exists($filePath), 404);
 
+        if ($file === 'index.m3u8') {
+            $version = substr(sha1($path), 0, 16);
+
+            return response()->stream(function () use ($filePath, $version): void {
+                $playlist = Storage::disk('local')->get($filePath);
+                echo preg_replace('/^(segment-\d{5}\.ts)$/m', '$1?v='.$version, $playlist);
+            }, 200, [
+                'Content-Type' => 'application/vnd.apple.mpegurl',
+                'Cache-Control' => 'private, no-store',
+            ]);
+        }
+
         return Storage::disk('local')->response($filePath, null, [
             'Content-Type' => $file === 'index.m3u8' ? 'application/vnd.apple.mpegurl' : 'video/mp2t',
-            'Cache-Control' => 'private, max-age=3600',
+            'Cache-Control' => 'private, no-store',
         ]);
     }
 

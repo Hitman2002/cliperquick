@@ -30,6 +30,7 @@ class OperatorEventPlayersTest extends TestCase
             'away_club_api_id' => 9012,
             'first_half_mp4_url' => 'https://video.example.test/first.mp4',
         ]);
+        $operator->assignedEvents()->attach($event);
 
         $this->actingAs($operator)->getJson(route('operator.events.players', ['event' => $event, 'team' => 'Crystal Palace']))
             ->assertOk()->assertExactJson(['players' => ['Eze', 'Mateta']]);

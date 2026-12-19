@@ -562,7 +562,7 @@ class ClipArchiveService
         $previewHost = parse_url((string) config('services.streamcut.preview_base_url'), PHP_URL_HOST);
         if (! in_array($host, array_filter(['127.0.0.1', 'localhost', $previewHost]), true)
             || ! is_string($path)
-            || ! preg_match('~^/live-preview/[A-Za-z0-9_-][A-Za-z0-9._-]*/index\.m3u8$~', $path)) {
+            || ! preg_match('~^/live-preview/[A-Za-z0-9_-][A-Za-z0-9._-]*/(?:full-)?index\.m3u8$~', $path)) {
             throw new ClipArchiveException('Trajno čuvanje trenutno podržava lokalni HLS izvor događaja.');
         }
 

@@ -62,13 +62,36 @@ class ClipTimelineBroadcastTest extends TestCase
         $event = Event::factory()->create();
         $this->configureBroadcaster();
 
-        $this->actingAs(User::factory()->create(['role' => 'operator']))
+        $this->actingAs(User::factory()->create(['role' => 'operator', 'allowed_event_id' => $event->id]))
             ->post('/broadcasting/auth', [
                 'socket_id' => '123.456',
                 'channel_name' => "private-events.{$event->id}.clips",
             ])
             ->assertOk()
             ->assertJsonStructure(['auth']);
+    }
+
+    public function test_new_workspace_roles_can_subscribe_to_an_existing_event(): void
+    {
+        $event = Event::factory()->create();
+        $this->configureBroadcaster();
+
+        foreach (['live_manager', 'stream_operator'] as $role) {
+            $user = User::factory()->create(['role' => $role]);
+            if ($role === 'live_manager') {
+                $user->liveMonitoringEvents()->attach($event, ['slot' => 1]);
+            } else {
+                $user->assignedEvents()->attach($event);
+            }
+
+            $this->actingAs($user)
+                ->post('/broadcasting/auth', [
+                    'socket_id' => '123.456',
+                    'channel_name' => "private-events.{$event->id}.clips",
+                ])
+                ->assertOk()
+                ->assertJsonStructure(['auth']);
+        }
     }
 
     public function test_admin_cannot_subscribe_to_event_clips(): void
@@ -84,6 +107,47 @@ class ClipTimelineBroadcastTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_unassigned_workspace_users_cannot_subscribe_to_other_event_clips(): void
+    {
+        $event = Event::factory()->create();
+        $this->configureBroadcaster();
+
+        foreach (['operator', 'stream_operator', 'live_manager'] as $role) {
+            $this->actingAs(User::factory()->create(['role' => $role]))
+                ->post('/broadcasting/auth', [
+                    'socket_id' => '123.456',
+                    'channel_name' => "private-events.{$event->id}.clips",
+                ])
+                ->assertForbidden();
+        }
+    }
+
+    public function test_expired_live_manager_cannot_subscribe_to_monitored_event_clips(): void
+    {
+        $event = Event::factory()->create();
+        $manager = User::factory()->create(['role' => 'live_manager', 'permission_ends_at' => now()->subDay()]);
+        $manager->liveMonitoringEvents()->attach($event, ['slot' => 1]);
+        $this->configureBroadcaster();
+
+        $this->actingAs($manager)->post('/broadcasting/auth', [
+            'socket_id' => '123.456',
+            'channel_name' => "private-events.{$event->id}.clips",
+        ])->assertForbidden();
+    }
+
+    public function test_stale_operator_assignment_does_not_grant_live_manager_broadcast_access(): void
+    {
+        $event = Event::factory()->create();
+        $manager = User::factory()->create(['role' => 'live_manager', 'allowed_event_id' => $event->id]);
+        $manager->assignedEvents()->attach($event);
+        $this->configureBroadcaster();
+
+        $this->actingAs($manager)->post('/broadcasting/auth', [
+            'socket_id' => '123.456',
+            'channel_name' => "private-events.{$event->id}.clips",
+        ])->assertForbidden();
+    }
+
     public function test_event_detail_exposes_the_public_websocket_settings(): void
     {
         Http::fake();
@@ -95,7 +159,7 @@ class ClipTimelineBroadcastTest extends TestCase
             'broadcasting.connections.reverb.options.scheme' => 'https',
         ]);
 
-        $this->actingAs(User::factory()->create(['role' => 'operator']))
+        $this->actingAs(User::factory()->create(['role' => 'operator', 'allowed_event_id' => $event->id]))
             ->get(route('operator.events.show', $event))
             ->assertOk()
             ->assertSee('data-event-id="'.$event->id.'"', false)

@@ -5,6 +5,7 @@
     $oldValue = fn (string $key, mixed $default): mixed => $isActiveModal ? old($key, $default) : $default;
     $sourceUrl = $clip->source_video_url;
     $isHlsSource = $sourceUrl && str_ends_with(strtolower(parse_url($sourceUrl, PHP_URL_PATH) ?? ''), '.m3u8');
+    $isMp4Source = $sourceUrl && str_ends_with(strtolower(parse_url($sourceUrl, PHP_URL_PATH) ?? ''), '.mp4');
     $isArchived = $clip->video_path && (str_starts_with($clip->video_path, 'approved-clips/') || str_starts_with($clip->video_path, 'final_highlights/'));
     $clipHlsReady = $isArchived && str_ends_with($clip->video_path, '.m3u8');
     $clipUrl = $clipHlsReady ? route('operator.clips.video.hls', [$clip, 'index.m3u8'])
@@ -20,9 +21,13 @@
         && \Illuminate\Support\Facades\Storage::disk('local')->exists($clip->context_video_path);
     $contextHlsReady = $contextReady && str_ends_with($clip->context_video_path, '.m3u8');
     $canLoadContext = filled($clip->streamcutHighlight?->payload['inUtc'] ?? null);
-    $videoUrl = ! $canLoadContext && $isHlsSource && str_starts_with(parse_url($sourceUrl, PHP_URL_PATH) ?? '', '/live-preview/') ? $sourceUrl : null;
+    $videoUrl = $contextHlsReady ? route('operator.clips.context.hls', [$clip, 'index.m3u8'])
+        : ($contextReady ? route('operator.clips.context.video', $clip)
+            : ($isArchived ? $clipUrl
+                : ($isMp4Source ? $sourceUrl
+                    : (! $canLoadContext && $isHlsSource && str_starts_with(parse_url($sourceUrl, PHP_URL_PATH) ?? '', '/live-preview/') ? $sourceUrl : null))));
     $hasSource = $canLoadContext || filled($videoUrl);
-    $isDirectMp4Cut = false;
+    $isDirectMp4Cut = $isMp4Source && ! $isArchived && ! $contextReady;
     $cutIn = $oldValue('cut_in_seconds', $clip->cut_in_seconds ?? ($contextReady ? $clip->context_cut_in_seconds : 30));
     $cutOut = $oldValue('cut_out_seconds', $clip->cut_out_seconds ?? ($contextReady ? $clip->context_cut_out_seconds : (30 + $clip->duration_seconds)));
     $formatCutTime = fn (int $seconds): string => sprintf('%02d:%02d', intdiv(max(0, $seconds), 60), max(0, $seconds) % 60);
@@ -39,7 +44,7 @@
     }
 @endphp
 
-<div class="clip-editor flex min-h-full flex-col rounded-2xl bg-[#0d0918] text-white lg:h-full lg:min-h-0" data-clip-editor data-has-source="{{ $hasSource ? '1' : '0' }}" data-direct-mp4-cut="{{ $isDirectMp4Cut ? '1' : '0' }}" data-clip-duration="{{ $clip->duration_seconds }}" data-context-url="{{ $canLoadContext ? route('operator.clips.context', $clip) : '' }}" data-csrf="{{ csrf_token() }}" data-context-ready="0" data-context-before="{{ $clip->event->fineCutBeforeSeconds() }}" data-context-after="{{ $clip->event->fineCutAfterSeconds() }}">
+<div class="clip-editor flex min-h-full flex-col rounded-2xl bg-[#0d0918] text-white lg:h-full lg:min-h-0" data-clip-editor data-has-source="{{ $hasSource ? '1' : '0' }}" data-direct-mp4-cut="{{ $isDirectMp4Cut ? '1' : '0' }}" data-clip-duration="{{ $clip->duration_seconds }}" data-context-url="{{ $canLoadContext && ! $contextReady ? route('operator.clips.context', $clip) : '' }}" data-csrf="{{ csrf_token() }}" data-context-ready="{{ $contextReady ? '1' : '0' }}" data-proxy-ready="{{ $contextReady ? '1' : '0' }}" data-context-before="{{ $clip->event->fineCutBeforeSeconds() }}" data-context-after="{{ $clip->event->fineCutAfterSeconds() }}">
     @if ((string) session('open_clip_modal') === (string) $clip->id && session('status'))
         <div class="border-b border-[#c8ff45]/20 bg-[#c8ff45]/10 px-5 py-3 text-sm font-semibold text-[#e3ffae] sm:px-7" role="status">{{ session('status') }}</div>
     @endif

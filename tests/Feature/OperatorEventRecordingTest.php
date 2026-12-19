@@ -58,6 +58,7 @@ class OperatorEventRecordingTest extends TestCase
         Storage::fake('local');
         $event = Event::factory()->create();
         $operator = User::factory()->create(['role' => 'operator']);
+        $operator->assignedEvents()->attach($event);
         Storage::disk('local')->put($event->recordingPath(), '0123456789abcdefghijklmnopqrstuvwxyz');
 
         $response = $this->actingAs($operator)->withHeaders(['Range' => $range])
@@ -74,6 +75,7 @@ class OperatorEventRecordingTest extends TestCase
         Storage::fake('local');
         $event = Event::factory()->create();
         $operator = User::factory()->create(['role' => 'operator']);
+        $operator->assignedEvents()->attach($event);
         Storage::disk('local')->put($event->recordingPath(), 'recording');
 
         $this->actingAs($operator)->withHeaders(['Range' => 'bytes=1000-2000'])
@@ -84,6 +86,7 @@ class OperatorEventRecordingTest extends TestCase
     {
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['sport' => Sport::Basketball, 'stream_url' => 'https://video.example.test/live.m3u8']);
+        $operator->assignedEvents()->attach($event);
         $recordingUrl = route('operator.events.recording', $event);
         $event->update(['first_half_mp4_url' => $recordingUrl]);
 

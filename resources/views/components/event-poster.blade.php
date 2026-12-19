@@ -1,4 +1,4 @@
-@props(['event', 'size' => 'sm', 'theme' => 'default'])
+@props(['event', 'size' => 'sm', 'theme' => 'default', 'cachedImages' => false])
 
 @php
     $isLarge = $size === 'lg';
@@ -6,10 +6,12 @@
     $homeInitials = \Illuminate\Support\Str::of($event->home_team)->substr(0, 3)->upper();
     $awayInitials = \Illuminate\Support\Str::of($event->away_team)->substr(0, 3)->upper();
     $venueImageUrl = $event->venueImageUrl();
-    $competitionIconUrl = $event->competitionIconUrl();
-    $badgeSize = $isLarge ? 'h-16 w-16 text-lg' : 'h-11 w-11 text-xs';
-    $iconBadgeSize = $isLarge ? 'h-11 w-11' : 'h-9 w-9';
-    $iconImageSize = $isLarge ? 'h-7 w-7' : 'h-5 w-5';
+    $competitionIconUrl = $event->competitionIconUrl($cachedImages);
+    $homeClubLogoUrl = $event->homeClubLogoUrl($cachedImages);
+    $awayClubLogoUrl = $event->awayClubLogoUrl($cachedImages);
+    $badgeSize = $isLarge ? 'h-16 w-16 text-lg' : 'h-11 w-11 text-xs 2xl:h-14 2xl:w-14 2xl:text-sm';
+    $iconBadgeSize = $isLarge ? 'h-11 w-11' : 'h-9 w-9 2xl:h-11 2xl:w-11';
+    $iconImageSize = $isLarge ? 'h-7 w-7' : 'h-5 w-5 2xl:h-7 2xl:w-7';
     $isLive = $event->status !== \App\EventStatus::Finished && $event->kickoff_at->isPast();
 @endphp
 
@@ -18,7 +20,7 @@
     data-event-status="{{ $event->status->value }}"
     @class([
         'relative flex items-center overflow-hidden text-white bg-cover bg-center',
-        'h-32 justify-between gap-4 px-4 py-4' => ! $isLarge && $neon,
+        'h-32 justify-between gap-4 px-4 py-4 2xl:h-40 2xl:px-6' => ! $isLarge && $neon,
         'h-36 justify-between gap-4 px-5 py-4' => ! $isLarge && ! $neon,
         'flex-col justify-center gap-6 px-6 py-10 sm:px-10' => $isLarge,
     ])
@@ -53,12 +55,12 @@
 
     <div @class(['z-10 flex w-full items-center justify-center text-white', 'mt-6 gap-4' => ! $isLarge, 'max-w-xl gap-6 sm:gap-10' => $isLarge])>
         <div class="flex flex-1 flex-col items-center gap-1.5">
-            @if ($event->homeClubLogoUrl())
-                <img src="{{ $event->homeClubLogoUrl() }}" alt="{{ $event->home_team }}" class="{{ $badgeSize }} rounded-full bg-white/20 object-cover ring-2 ring-white/30">
+            @if ($homeClubLogoUrl)
+                <img src="{{ $homeClubLogoUrl }}" alt="{{ $event->home_team }}" class="{{ $badgeSize }} rounded-full bg-white/20 object-cover ring-2 ring-white/30">
             @else
                 <span class="flex {{ $badgeSize }} items-center justify-center rounded-full bg-white/20 font-bold backdrop-blur-sm">{{ $homeInitials }}</span>
             @endif
-            <span @class(['max-w-[90px] truncate font-medium text-white/90', 'text-xs' => ! $isLarge, 'text-center text-sm font-semibold' => $isLarge])>{{ $event->home_team }}</span>
+            <span @class(['max-w-[90px] truncate font-medium text-white/90', 'text-xs 2xl:max-w-[135px] 2xl:text-sm' => ! $isLarge, 'text-center text-sm font-semibold' => $isLarge])>{{ $event->home_team }}</span>
         </div>
 
         <div class="shrink-0 text-center">
@@ -73,12 +75,12 @@
         </div>
 
         <div class="flex flex-1 flex-col items-center gap-1.5">
-            @if ($event->awayClubLogoUrl())
-                <img src="{{ $event->awayClubLogoUrl() }}" alt="{{ $event->away_team }}" class="{{ $badgeSize }} rounded-full bg-white/20 object-cover ring-2 ring-white/30">
+            @if ($awayClubLogoUrl)
+                <img src="{{ $awayClubLogoUrl }}" alt="{{ $event->away_team }}" class="{{ $badgeSize }} rounded-full bg-white/20 object-cover ring-2 ring-white/30">
             @else
                 <span class="flex {{ $badgeSize }} items-center justify-center rounded-full bg-white/20 font-bold backdrop-blur-sm">{{ $awayInitials }}</span>
             @endif
-            <span @class(['max-w-[90px] truncate font-medium text-white/90', 'text-xs' => ! $isLarge, 'text-center text-sm font-semibold' => $isLarge])>{{ $event->away_team }}</span>
+            <span @class(['max-w-[90px] truncate font-medium text-white/90', 'text-xs 2xl:max-w-[135px] 2xl:text-sm' => ! $isLarge, 'text-center text-sm font-semibold' => $isLarge])>{{ $event->away_team }}</span>
         </div>
     </div>
 

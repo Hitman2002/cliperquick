@@ -1,0 +1,19 @@
+[Unit]
+Description=CliperQuick full SRT archive for UDP %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/cliperquick.com
+Environment=PATH=/usr/bin:/bin
+ExecStart=/usr/bin/php /opt/cliperquick.com/artisan streamcut:record-port %i --no-interaction
+Restart=on-failure
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

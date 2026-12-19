@@ -11,15 +11,22 @@
             @endif
         </section>
     @else
-        <div class="grid grid-cols-[repeat(auto-fill,minmax(260px,270px))] gap-5">
+        <div class="flex w-full flex-wrap justify-center gap-5">
             @foreach ($events as $event)
-                <x-event-card :event="$event" theme="neon" />
-                @include('operator.events._create', ['editingEvent' => $event])
+                <div class="w-full min-w-0 sm:w-[calc((100%-20px)/2)] lg:w-[calc((100%-40px)/3)] xl:w-[calc((100%-60px)/4)]">
+                    <x-event-card :event="$event" theme="neon" />
+                </div>
+                @if (old('event_form') === 'edit-'.$event->id && $errors->any())
+                    @include('operator.events._create', ['editingEvent' => $event])
+                @endif
             @endforeach
         </div>
 
-        <div class="mt-8">
-            {{ $events->links() }}
+        <div class="mt-8 flex flex-col items-center gap-3 text-center">
+            <p class="text-sm text-[#bcb4ca]">Prikazano {{ $events->count() }} od {{ $events->total() }} događaja</p>
+            @if ($events->hasMorePages())
+                <a data-events-load-more href="{{ route('operator.workspace', array_merge(['section' => 'events'], request()->except('page'), ['shown' => $events->count() + 12])) }}" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#d5ff62]/60 bg-[#d5ff62]/10 px-6 text-sm font-bold text-[#d5ff62] transition hover:bg-[#d5ff62] hover:text-[#171321] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d5ff62]">Učitaj još</a>
+            @endif
         </div>
     @endif
 </div>

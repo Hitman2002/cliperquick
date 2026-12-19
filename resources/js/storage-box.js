@@ -1,4 +1,17 @@
 import { attachHlsVideo } from './hls-video.js';
+import { initializeListRefresh } from './list-refresh.js';
+
+export function initializeStorageList(initializeContent) {
+    initializeListRefresh({
+        selector: '[data-storage-list]',
+        versionKey: 'storageVersion',
+        refreshHeader: 'X-Storage-Refresh',
+        loadMoreSelector: '[data-storage-load-more]',
+        refreshInterval: 30000,
+        initializeContent,
+        destroyContent: () => {},
+    });
+}
 
 document.querySelectorAll('[data-storage-video]').forEach((video) => {
     const dialog = video.closest('dialog');

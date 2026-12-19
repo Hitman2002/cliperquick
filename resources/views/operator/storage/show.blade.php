@@ -8,8 +8,7 @@
         <p class="mt-2 text-sm text-[#bcb4ca]">{{ $event->kickoff_at->copy()->utc()->format('d.m.Y. H:i') }} UTC · Odobreni klipovi</p>
     </header>
 
-    <section class="mb-7 rounded-2xl border border-white/10 bg-[#171120]/90 p-5 shadow-xl" aria-labelledby="storage-clips-heading">
-        <div class="mb-4 flex items-center justify-between gap-3"><h2 id="storage-clips-heading" class="text-lg font-bold text-white">Video klipovi</h2><span class="text-xs text-[#bcb4ca]">{{ $clips->total() }} rezultata</span></div>
+    <section class="mb-7 rounded-2xl border border-white/10 bg-[#171120]/90 p-5 shadow-xl" aria-label="Filteri video klipova">
         <form method="GET" action="{{ route('operator.storage.show', $event) }}" class="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto_auto]">
             <label class="text-xs font-semibold text-[#c5b7d8]">Naziv<input type="search" name="search" value="{{ $filters['search'] }}" placeholder="Pretraži klipove..." class="mt-1.5 h-10 w-full rounded-xl border border-[#514762] bg-[#211a2e] px-3 text-sm text-white placeholder:text-[#9f94ac] focus:border-[#c8ff45] focus:outline-none"></label>
             <label class="text-xs font-semibold text-[#c5b7d8]">Tip<select name="type" class="mt-1.5 h-10 w-full rounded-xl border border-[#514762] bg-[#211a2e] px-3 text-sm text-white focus:border-[#c8ff45] focus:outline-none"><option value="">Svi tipovi</option>@foreach ($types as $type)<option value="{{ $type->value }}" @selected($filters['type'] === $type->value)>{{ $type->label() }}</option>@endforeach</select></label>

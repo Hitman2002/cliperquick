@@ -21,6 +21,39 @@ class StreamcutHlsArchiveTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_full_match_dvr_playlist_can_be_archived(): void
+    {
+        Storage::fake('local');
+        config()->set('services.streamcut.preview_base_url', 'https://cliperquick.com/live-preview');
+        $sourceName = 'full-archive-test-'.Str::random(8);
+        $source = public_path('live-preview/'.$sourceName);
+        File::ensureDirectoryExists($source);
+        $start = CarbonImmutable::parse('2026-11-01T17:53:16+00:00');
+        File::put($source.'/segment_0.ts', 'segment');
+        File::put($source.'/full-index.m3u8', implode("\n", [
+            '#EXTM3U',
+            '#EXT-X-TARGETDURATION:2',
+            '#EXT-X-PROGRAM-DATE-TIME:'.$start->toIso8601String(),
+            '#EXTINF:2.000,',
+            'segment_0.ts',
+        ])."\n");
+
+        try {
+            $event = Event::factory()->create([
+                'stream_url' => 'https://cliperquick.com/live-preview/'.$sourceName.'/full-index.m3u8',
+            ]);
+
+            $saved = app(ClipArchiveService::class)->archiveHlsInterval(
+                $event, $start->addMilliseconds(100), $start->addSeconds(1)
+            );
+
+            $this->assertTrue(Storage::disk('local')->exists($saved['path']));
+            $this->assertTrue(Storage::disk('local')->exists(dirname($saved['path']).'/segment-00000.ts'));
+        } finally {
+            File::deleteDirectory($source);
+        }
+    }
+
     public function test_hls_segments_are_copied_for_later_playback_without_creating_mp4(): void
     {
         Storage::fake('local');
@@ -118,7 +151,7 @@ class StreamcutHlsArchiveTest extends TestCase
             $this->assertTrue(Storage::disk('local')->exists($clip->posterPath()));
             $this->get(route('operator.clips.poster', $clip))->assertRedirect('/login');
             $this->get(route('operator.clips.video.hls', [$clip, 'index.m3u8']))->assertRedirect('/login');
-            $this->actingAs(User::factory()->create(['role' => 'operator']))
+            $this->actingAs(User::factory()->create(['role' => 'operator', 'allowed_event_id' => $event->id]))
                 ->get(route('operator.clips.poster', $clip))
                 ->assertOk()->assertHeader('Content-Type', 'image/jpeg');
             $this->get(route('operator.clips.video.hls', [$clip, 'index.m3u8']))

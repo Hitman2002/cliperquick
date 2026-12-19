@@ -24,6 +24,7 @@ class OperatorEventLiveScoreTest extends TestCase
             'home_team' => 'Paris Saint Germain',
             'away_team' => 'Barcelona',
         ]);
+        $operator->assignedEvents()->attach($event);
 
         $this->actingAs($operator)->get(route('operator.events.show', $event))
             ->assertOk()
@@ -42,6 +43,7 @@ class OperatorEventLiveScoreTest extends TestCase
             'home_team' => 'Paris Saint Germain',
             'away_team' => 'Barcelona',
         ]);
+        $operator->assignedEvents()->attach($event);
         Clip::factory()->for($event)->create([
             'type' => ClipType::Goal,
             'status' => ClipStatus::Approved,
@@ -127,6 +129,7 @@ class OperatorEventLiveScoreTest extends TestCase
     {
         $operator = User::factory()->create(['role' => 'operator']);
         $event = Event::factory()->create(['home_team' => 'Home', 'away_team' => 'Away']);
+        $operator->assignedEvents()->attach($event);
         $goal = Clip::factory()->for($event)->create([
             'type' => ClipType::Goal,
             'status' => ClipStatus::Pending,

@@ -7,7 +7,10 @@ import { initializeEventForms } from './event-create.js';
 import { updateLiveIndicators } from './event-live.js';
 import './stream-list.js';
 import { initializeOperatorSelects } from './operator-selects.js';
-import './storage-box.js';
+import { initializeStorageList } from './storage-box.js';
+import './live-monitoring.js';
+import './admin-live-monitoring.js';
+import './admin-event-assignments.js';
 
 const statusToast = document.querySelector('[data-status-toast]');
 if (statusToast) {
@@ -89,9 +92,37 @@ if (profileWrap && profileToggle && profileMenu) {
     sidebarToggle?.addEventListener('click', () => setProfileMenuOpen(false));
 }
 
+const prepareDialog = (dialog) => {
+    initializeEventForms(dialog, true);
+    initializeOperatorSelects(dialog, true);
+};
+
 const initializeModalTrigger = (trigger) => {
-    trigger.addEventListener('click', () => {
-        const dialog = document.getElementById(trigger.dataset.openModal);
+    trigger.addEventListener('click', async () => {
+        let dialog = document.getElementById(trigger.dataset.openModal);
+        if (!dialog && trigger.dataset.eventEditUrl) {
+            trigger.disabled = true;
+            try {
+                const response = await fetch(trigger.dataset.eventEditUrl, { headers: { Accept: 'text/html' } });
+                if (!response.ok || response.redirected) throw new Error('Unable to load event form');
+
+                const html = await response.text();
+                dialog = new DOMParser().parseFromString(html, 'text/html').querySelector('dialog');
+                if (!dialog || dialog.id !== trigger.dataset.openModal || !trigger.isConnected) throw new Error('Missing event form');
+
+                trigger.closest('[data-events-list]').append(dialog);
+                initializeDialog(dialog);
+            } catch {
+                trigger.textContent = 'Pokušaj ponovo';
+                return;
+            } finally {
+                trigger.disabled = false;
+            }
+        }
+
+        if (dialog) prepareDialog(dialog);
+        const parentDialog = trigger.closest('dialog');
+        if (parentDialog && parentDialog !== dialog) parentDialog.close();
         dialog?.showModal();
         dialog?.dispatchEvent(new Event('clip-modal-open'));
     });
@@ -119,6 +150,7 @@ const initializeDialog = (dialog) => {
     });
 
     if (dialog.hasAttribute('data-auto-open')) {
+        prepareDialog(dialog);
         dialog.showModal();
     }
 };
@@ -893,3 +925,4 @@ const initializeWorkspaceContent = (root) => {
 initializeWorkspaceContent(document);
 initializeClipList(initializeWorkspaceContent);
 initializeEventList(initializeWorkspaceContent);
+initializeStorageList(initializeWorkspaceContent);

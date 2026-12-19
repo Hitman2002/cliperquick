@@ -277,7 +277,7 @@
     color-scheme: dark;
 }
 
-@media (min-width: 1280px) {
+@media (min-width: 768px) {
     #content.event-detail-content {
         height: 100dvh;
         overflow: hidden;
@@ -316,8 +316,8 @@
     }
 
     .event-detail-video-frame {
-        min-height: 280px;
-        flex: 1 0 280px;
+        min-height: clamp(180px, 32dvh, 280px);
+        flex: 1 0 clamp(180px, 32dvh, 280px);
         aspect-ratio: auto;
     }
 
@@ -329,6 +329,49 @@
         min-height: 0;
         flex: 1;
         overflow-y: auto;
+    }
+}
+
+@media (min-width: 768px) and (max-width: 1279px) {
+    .event-detail-clips [data-open-approved-clip],
+    .event-detail-clips [data-clip-panel="combo"] a {
+        grid-template-columns: 48px minmax(0, 1fr) 28px;
+        gap: 6px;
+        padding: 8px 4px 8px 8px;
+    }
+
+    .event-detail-clips [data-open-approved-clip] > span:first-child,
+    .event-detail-clips [data-clip-panel="combo"] a > span:first-child {
+        height: 40px;
+    }
+
+    .event-detail-clips [data-open-approved-clip] > span:last-child,
+    .event-detail-clips [data-clip-panel="combo"] a > span:last-child {
+        width: 28px;
+        height: 28px;
+    }
+
+    .event-detail-clips [data-edit-clip],
+    .event-detail-clips [data-delete-clip] {
+        width: 28px;
+        height: 28px;
+    }
+
+    .event-detail-clips [data-open-approved-clip] + div,
+    .event-detail-clips [data-clip-panel="combo"] a + div {
+        gap: 2px;
+        padding-right: 6px;
+    }
+
+    [data-manual-rating-stars] > span {
+        min-width: 0;
+        flex: 0 1 24px;
+    }
+
+    [data-manual-rating-stars] label {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1;
     }
 }
 

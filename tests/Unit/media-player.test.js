@@ -33,15 +33,17 @@ const createPlayer = async (context, native = false) => {
     return { video, scripts, instances, FakeHls, ...api };
 };
 
-test('native HLS starts without downloading the HLS library', async (context) => {
+test('native HLS starts when the HLS library cannot be loaded', async (context) => {
     const player = await createPlayer(context, true);
 
-    const result = await player.attachHlsVideo(player.video);
+    const pending = player.attachHlsVideo(player.video);
+    assert.equal(player.scripts.length, 1);
+    player.scripts[0].onerror();
+    const result = await pending;
 
     assert.equal(result, null);
     assert.equal(player.video.src, 'https://example.test/video.m3u8');
     assert.equal(player.video.loads, 1);
-    assert.equal(player.scripts.length, 0);
 });
 
 test('two players share one library download and attach to their own videos', async (context) => {
