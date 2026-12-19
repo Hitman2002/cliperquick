@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Event;
 use App\Models\User;
+use App\Services\MediaEngine\ChannelMonitoringSource;
 use App\Services\MediaEngine\ChannelReservationService;
+use App\Services\MediaEngine\MockMediaEngineClient;
 use App\Services\MediaEngine\PersistentMockMediaEngineClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -27,6 +29,7 @@ class AdminMediaChannelTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.media-channels.index'))
             ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
             ->assertSee('Kanali <span class="text-[#c8ff45]">(10)</span>', false)
             ->assertSee('Mock Channel 1')
             ->assertSee('Mock Channel 10')
@@ -35,6 +38,7 @@ class AdminMediaChannelTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.media-channels.show', ['channelId' => 'channel-a']))
             ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
             ->assertSee('Superliga')
             ->assertSee('SRT Caller / Listener')
             ->assertSee('Stream ID')
@@ -73,6 +77,7 @@ class AdminMediaChannelTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.media-channels.index'))
             ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
             ->assertSee('Media Engine je isključen')
             ->assertDontSee('Mock Channel 1');
 
@@ -80,7 +85,84 @@ class AdminMediaChannelTest extends TestCase
         app(PersistentMockMediaEngineClient::class)->setAvailable(false);
         $this->actingAs($admin)->get(route('admin.media-channels.index'))
             ->assertStatus(503)
+            ->assertHeader('Cache-Control', 'no-store, private')
             ->assertSee('Media Engine nije dostupan')
             ->assertDontSee('Mock Channel 1');
+    }
+
+    public function test_empty_channel_snapshot_has_clear_state(): void
+    {
+        config()->set('media_engine.driver', 'mock');
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->app->instance(ChannelMonitoringSource::class, new class implements ChannelMonitoringSource
+        {
+            public function monitoringChannels(): array
+            {
+                return [];
+            }
+        });
+
+        $this->actingAs($admin)->get(route('admin.media-channels.index'))
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSee('Trenutno nema kanala za prikaz.')
+            ->assertSee('Nema kanala za detaljni prikaz.')
+            ->assertDontSee('Mock Channel 1');
+    }
+
+    public function test_unsupported_driver_and_disallowed_mock_environment_fail_closed(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        config()->set('media_engine.driver', 'rest');
+
+        $this->actingAs($admin)->get(route('admin.media-channels.index'))
+            ->assertStatus(503)
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSee('Nepodržana Media Engine konfiguracija')
+            ->assertDontSee('Mock Channel 1');
+
+        config()->set('media_engine.driver', 'mock');
+        $originalEnvironment = $this->app->environment();
+        $this->app['env'] = 'production';
+
+        try {
+            $this->actingAs($admin)->get(route('admin.media-channels.show', ['channelId' => 'channel-a']))
+                ->assertStatus(503)
+                ->assertHeader('Cache-Control', 'no-store, private')
+                ->assertSee('Mock režim nije dostupan')
+                ->assertDontSee('Mock Channel 1');
+        } finally {
+            $this->app['env'] = $originalEnvironment;
+        }
+    }
+
+    public function test_warning_text_only_claims_unverified_identity_for_that_specific_warning(): void
+    {
+        config()->set('media_engine.driver', 'mock');
+        $admin = User::factory()->create(['role' => 'admin']);
+        $channels = (new MockMediaEngineClient)->monitoringChannels();
+        $channels[0]['warnings'] = ['signal_flapping'];
+        $this->app->instance(ChannelMonitoringSource::class, new class($channels) implements ChannelMonitoringSource
+        {
+            /** @param list<array<string, mixed>> $channels */
+            public function __construct(private readonly array $channels) {}
+
+            public function monitoringChannels(): array
+            {
+                return $this->channels;
+            }
+        });
+
+        $this->actingAs($admin)->get(route('admin.media-channels.show', ['channelId' => 'channel-a']))
+            ->assertOk()
+            ->assertSee('Kanal ima upozorenje.')
+            ->assertDontSee('Identitet snimanja nije potvrđen');
+
+        $this->app->forgetInstance(ChannelMonitoringSource::class);
+        app(PersistentMockMediaEngineClient::class)->setProxyAvailability('channel-a', true, true);
+        $this->actingAs($admin)->get(route('admin.media-channels.show', ['channelId' => 'channel-a']))
+            ->assertOk()
+            ->assertSee('Identitet snimanja nije potvrđen')
+            ->assertDontSee('Kanal ima upozorenje.');
     }
 }

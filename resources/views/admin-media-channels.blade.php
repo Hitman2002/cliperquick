@@ -21,6 +21,16 @@
                 <h2 class="text-xl font-bold text-rose-200">Media Engine nije dostupan</h2>
                 <p class="mt-2 text-sm text-[#c7bdce]">Trenutno stanje kanala nije potvrđeno. Pokušajte ponovo kasnije.</p>
             </section>
+        @elseif ($state === 'unsupported')
+            <section role="alert" class="rounded-2xl border border-rose-400/30 bg-[#241623] p-8">
+                <h2 class="text-xl font-bold text-rose-200">Nepodržana Media Engine konfiguracija</h2>
+                <p class="mt-2 text-sm text-[#c7bdce]">Pregled kanala nije dostupan za izabrani driver.</p>
+            </section>
+        @elseif ($state === 'mock-unavailable')
+            <section role="alert" class="rounded-2xl border border-rose-400/30 bg-[#241623] p-8">
+                <h2 class="text-xl font-bold text-rose-200">Mock režim nije dostupan</h2>
+                <p class="mt-2 text-sm text-[#c7bdce]">Mock podaci mogu se prikazati samo u lokalnom ili testnom okruženju.</p>
+            </section>
         @else
             <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(19rem,25rem)]">
                 <section aria-labelledby="channels-heading" class="min-w-0">
@@ -29,7 +39,7 @@
                         <span class="text-xs text-[#bcb4ca]">Samo pregled · bez upravljačkih komandi</span>
                     </div>
                     <div class="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-                        @foreach ($channels as $channel)
+                        @forelse ($channels as $channel)
                             @php($event = $events->get($channel['event_id']))
                             <a href="{{ route('admin.media-channels.show', ['channelId' => $channel['id']]) }}" class="group min-w-0 rounded-2xl border p-4 transition hover:border-[#c8ff45]/70 hover:bg-[#241a31] focus-visible:outline-2 focus-visible:outline-[#c8ff45] {{ ($selected['id'] ?? null) === $channel['id'] ? 'border-[#c8ff45] bg-[#241a31]' : 'border-[#4d3d63] bg-[#120d1c]/95' }}" @if(($selected['id'] ?? null) === $channel['id']) aria-current="page" @endif>
                                 <div class="flex items-start justify-between gap-3">
@@ -45,7 +55,9 @@
                                 </div>
                                 <p class="mt-4 truncate text-xs text-[#d5ccdf]">{{ $event ? $event->home_team.' — '.$event->away_team : 'Nema povezane utakmice' }}</p>
                             </a>
-                        @endforeach
+                        @empty
+                            <div role="status" class="rounded-2xl border border-[#4d3d63] bg-[#120d1c]/95 p-6 text-sm text-[#d5ccdf] sm:col-span-2 2xl:col-span-3">Trenutno nema kanala za prikaz.</div>
+                        @endforelse
                     </div>
                 </section>
 
@@ -82,12 +94,14 @@
                             <div class="flex justify-between gap-3 py-2"><dt class="text-[#a99abb]">Status konfiguracije</dt><dd>Nije dostupno</dd></div>
                             <div class="flex justify-between gap-3 py-2"><dt class="text-[#a99abb]">Poslednja mock promena</dt><dd>{{ $selected['updated_at'] ?? 'Nije dostupno' }}</dd></div>
                         </dl>
-                        @if (count($selected['warnings']) > 0)
+                        @if (in_array('recording_identity_unverified', $selected['warnings'], true))
                             <p role="alert" class="mt-5 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs text-amber-200">Identitet snimanja nije potvrđen; medijski podaci su skriveni.</p>
+                        @elseif (count($selected['warnings']) > 0)
+                            <p role="alert" class="mt-5 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs text-amber-200">Kanal ima upozorenje. Detalji upozorenja nisu dostupni.</p>
                         @endif
                     @else
                         <h2 id="channel-detail-heading" class="text-lg font-bold">Detalji kanala</h2>
-                        <p class="mt-2 text-sm text-[#bcb4ca]">Izaberite kanal za tehničke podatke i povezanu utakmicu.</p>
+                        <p class="mt-2 text-sm text-[#bcb4ca]">{{ count($channels) === 0 ? 'Nema kanala za detaljni prikaz.' : 'Izaberite kanal za tehničke podatke i povezanu utakmicu.' }}</p>
                     @endif
                 </aside>
             </div>

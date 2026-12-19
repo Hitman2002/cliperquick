@@ -38,9 +38,14 @@ class AdminMediaChannelController extends Controller
         $sections = OperatorWorkspaceController::sections();
         $driver = config('media_engine.driver');
         $channels = [];
-        $state = $driver === 'disabled' ? 'disabled' : 'available';
+        $state = match (true) {
+            $driver === 'disabled' => 'disabled',
+            $driver !== 'mock' => 'unsupported',
+            ! in_array(app()->environment(), ['local', 'testing'], true) => 'mock-unavailable',
+            default => 'available',
+        };
 
-        if ($driver !== 'disabled') {
+        if ($state === 'available') {
             try {
                 $channels = app(ChannelMonitoringService::class)->visibleChannels($request->user());
             } catch (\RuntimeException $exception) {
@@ -68,6 +73,7 @@ class AdminMediaChannelController extends Controller
             'selected' => $selected,
             'events' => $events,
             'state' => $state,
-        ], $state === 'unavailable' ? 503 : 200);
+        ], in_array($state, ['unavailable', 'unsupported', 'mock-unavailable'], true) ? 503 : 200)
+            ->header('Cache-Control', 'private, no-store');
     }
 }
