@@ -9,7 +9,7 @@
     <link rel="preload" as="image" href="{{ $backgroundUrl }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-@php($neonSection = in_array($section, ['events', 'clipers-combo', 'storage-box', 'profile', 'srt-monitor', 'live-monitoring', 'administration', 'admin-event-create', 'admin-live-monitoring'], true))
+@php($neonSection = in_array($section, ['events', 'clipers-combo', 'storage-box', 'profile', 'srt-monitor', 'live-monitoring', 'administration', 'admin-event-create', 'admin-live-monitoring', 'admin-media-channels'], true))
 <body class="min-h-screen bg-[#0b0515] font-sans antialiased {{ $neonSection ? 'text-white' : 'text-slate-900' }}">
     <div id="operator-shell" class="operator-shell min-h-screen bg-cover bg-center bg-fixed md:grid" style="background-image: url('{{ $backgroundUrl }}')">
         @if (session('status'))
@@ -48,6 +48,7 @@
                                 @case('settings') <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[21px] w-[21px]"><circle cx="12" cy="12" r="3"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg> @break
                                 @case('admin-event-create') <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[21px] w-[21px]"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M12 13v5m-2.5-2.5h5"/></svg> @break
                                 @case('admin-live-monitoring') <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[21px] w-[21px]"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 12h8M12 8v8"/></svg> @break
+                                @case('admin-media-channels') <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[21px] w-[21px]"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3V9Z"/></svg> @break
                                 @case('administration') <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-[21px] w-[21px]"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M17 8h4M19 6v4M17 16h4"/></svg> @break
                             @endswitch
                         </span>

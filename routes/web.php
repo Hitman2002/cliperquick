@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminAdministrationController;
 use App\Http\Controllers\AdminCompanyController;
 use App\Http\Controllers\AdminEventController;
 use App\Http\Controllers\AdminLiveMonitoringController;
+use App\Http\Controllers\AdminMediaChannelController;
 use App\Http\Controllers\AdminOperatorAssignmentController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AuthController;
@@ -208,6 +209,13 @@ Route::middleware(['auth', EnsureUserWithinAccessPeriod::class])->group(function
     Route::post('/admin/live-monitoring', [AdminLiveMonitoringController::class, 'store'])
         ->middleware('role:admin')
         ->name('admin.live-monitoring.store');
+    Route::get('/admin/media-channels', [AdminMediaChannelController::class, 'index'])
+        ->middleware('role:admin')
+        ->name('admin.media-channels.index');
+    Route::get('/admin/media-channels/{channelId}', [AdminMediaChannelController::class, 'show'])
+        ->middleware('role:admin')
+        ->where('channelId', 'channel-[a-j]')
+        ->name('admin.media-channels.show');
     Route::patch('/admin/events/{event}/stream', [AdminEventController::class, 'updateStream'])
         ->middleware('role:admin')
         ->name('admin.events.stream.update');
