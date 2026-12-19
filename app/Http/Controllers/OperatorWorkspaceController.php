@@ -111,6 +111,7 @@ class OperatorWorkspaceController extends Controller
             $sections['administration'] = ['title' => 'Administration', 'description' => 'Pregled naloga i njihovog statusa.', 'route' => 'admin.administration.index'];
             $sections['admin-event-create'] = ['title' => 'Kreiraj event', 'description' => 'Kreiranje novog događaja.', 'route' => 'admin.events.create'];
             $sections['admin-live-monitoring'] = ['title' => 'Dodela streamova', 'description' => 'Dodela četiri eventa Live Manager nalogu.', 'route' => 'admin.live-monitoring.index'];
+            $sections['admin-media-channels'] = ['title' => 'Media kanali', 'description' => 'Pregled Media Engine kanala.', 'route' => 'admin.media-channels.index'];
         }
 
         if (auth()->user()?->hasEventRestriction()) {
