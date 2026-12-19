@@ -21,7 +21,11 @@ class EnsureOperatorEventAccess
         $routeName = $request->route()?->getName();
 
         if ($user?->role === 'live_manager') {
-            abort_unless($routeName === 'operator.live-monitoring.clips'
+            abort_unless(in_array($routeName, [
+                'operator.live-monitoring.clips',
+                'operator.live-monitoring-center',
+                'operator.live-monitoring-center.status',
+            ], true)
                 || ($routeName === 'operator.workspace'
                     && in_array($request->route('section'), ['live-monitoring', 'profile'], true)), 404);
 

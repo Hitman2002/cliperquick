@@ -90,11 +90,13 @@ class OperatorWorkspaceController extends Controller
         if (auth()->user()?->role === 'live_manager') {
             return [
                 'live-monitoring' => ['title' => 'Live Monitoring', 'description' => 'Pregled dodeljenih prenosa uživo.'],
+                'live-monitoring-center' => ['title' => 'Live Monitoring Center', 'description' => 'Pregled dodeljenih kanala.', 'route' => 'operator.live-monitoring-center'],
                 'profile' => ['title' => 'Profile', 'description' => 'Podaci o vašem nalogu.'],
             ];
         }
 
         $sections = [
+            'live-monitoring-center' => ['title' => 'Live Monitoring Center', 'description' => 'Pregled dostupnih kanala.', 'route' => 'operator.live-monitoring-center'],
             'events' => ['title' => 'Events', 'description' => 'Pregled i organizacija događaja.'],
             'clipers-combo' => ['title' => 'ClipersCombo', 'description' => 'Highlight klipovi spremni za obradu.'],
             'storage-box' => ['title' => 'Storage Box', 'description' => 'Odobreni klipovi po događajima.'],
