@@ -1,4 +1,5 @@
 <div class="mx-auto max-w-[1600px] pb-8 text-white lg:h-[calc(100dvh-3rem)] lg:pb-0" data-live-monitoring data-clips-url="{{ route('operator.live-monitoring.clips') }}">
+    <a href="{{ route('operator.live-monitoring.channels') }}" class="mb-4 inline-flex rounded-lg border border-[#c8ff45]/50 bg-[#c8ff45]/10 px-3 py-2 text-xs font-semibold text-[#d5ff62] hover:bg-[#c8ff45]/20 focus-visible:outline-2 focus-visible:outline-[#c8ff45]">Pregled Media Engine kanala</a>
     <div class="grid gap-4 lg:h-full lg:min-h-0 lg:grid-cols-2 lg:grid-rows-2">
         @for ($slot = 1; $slot <= 4; $slot++)
             @php($assignment = $monitorSlots->get($slot))

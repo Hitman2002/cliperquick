@@ -7,6 +7,7 @@ use App\Http\Controllers\AdminLiveMonitoringController;
 use App\Http\Controllers\AdminOperatorAssignmentController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\LiveMonitoringChannelsController;
 use App\Http\Controllers\MimirTestModeController;
 use App\Http\Controllers\OperatorClipController;
 use App\Http\Controllers\OperatorEventController;
@@ -134,6 +135,12 @@ Route::middleware(['auth', EnsureUserWithinAccessPeriod::class])->group(function
         Route::get('/operator/live-monitoring/clips', OperatorLiveMonitoringClipsController::class)
             ->middleware('role:admin,live_manager')
             ->name('operator.live-monitoring.clips');
+        Route::get('/operator/live-monitoring/channels', [LiveMonitoringChannelsController::class, 'index'])
+            ->middleware('role:admin,operator,live_manager,stream_operator')
+            ->name('operator.live-monitoring.channels');
+        Route::get('/operator/live-monitoring/channels/status', [LiveMonitoringChannelsController::class, 'status'])
+            ->middleware('role:admin,operator,live_manager,stream_operator')
+            ->name('operator.live-monitoring.channels.status');
         Route::get('/operator/{section?}', OperatorWorkspaceController::class)
             ->middleware('role:admin,operator,live_manager,stream_operator')
             ->where('section', 'events|clipers-combo|storage-box|streams|profile|settings|live-monitoring')
