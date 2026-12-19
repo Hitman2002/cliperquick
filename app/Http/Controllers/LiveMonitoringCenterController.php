@@ -10,16 +10,16 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use RuntimeException;
 
-class LiveMonitoringChannelsController extends Controller
+class LiveMonitoringCenterController extends Controller
 {
     public function index(Request $request): Response
     {
         $monitoring = $this->monitoring($request);
 
-        return response()->view('operator.live-monitoring-channels', [
-            'section' => 'live-monitoring',
+        return response()->view('operator.live-monitoring-center', [
+            'section' => 'live-monitoring-center',
             'sections' => OperatorWorkspaceController::sections(),
-            'current' => ['title' => 'Live Monitoring', 'description' => 'Pregled Media Engine kanala.'],
+            'current' => ['title' => 'Live Monitoring Center', 'description' => 'Pregled Media Engine kanala.'],
             ...$monitoring,
         ], $monitoring['mode'] === 'unavailable' ? 503 : 200)->header('Cache-Control', 'private, no-store');
     }
@@ -40,7 +40,7 @@ class LiveMonitoringChannelsController extends Controller
         $user = $request->user();
         abort_unless(in_array($user->role, ['admin', 'operator', 'stream_operator', 'live_manager'], true) && $user->canAccessNow() && ! $user->trashed(), 403);
 
-        if (config('media_engine.driver') === 'disabled') {
+        if (config('media_engine.driver') !== 'mock' || ! app()->environment(['local', 'testing'])) {
             return ['mode' => 'disabled', 'channels' => []];
         }
 

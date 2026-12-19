@@ -23,8 +23,8 @@ class EnsureOperatorEventAccess
         if ($user?->role === 'live_manager') {
             abort_unless(in_array($routeName, [
                 'operator.live-monitoring.clips',
-                'operator.live-monitoring.channels',
-                'operator.live-monitoring.channels.status',
+                'operator.live-monitoring-center',
+                'operator.live-monitoring-center.status',
             ], true)
                 || ($routeName === 'operator.workspace'
                     && in_array($request->route('section'), ['live-monitoring', 'profile'], true)), 404);
